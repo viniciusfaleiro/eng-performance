@@ -110,8 +110,8 @@ automatically, so that adding a metric without explaining it fails the build.
 Every explanation whose number the impediment overlay changes SHALL describe the rule: the phase
 breakdown, the waiting, active and review phase metrics, the Flow Efficiency and the individual
 panel's work distribution. The explanation SHALL say that impeded time is reported as waiting
-wherever it occurred, and SHALL tell the team what produces a reason — the tag with the configured
-prefix — since the breakdown's usefulness depends on the team writing it.
+wherever it occurred, and SHALL tell the team what produces a reason — the **value chosen in the
+impediment field** — since the breakdown's usefulness depends on the team filling it in.
 
 An explanation that still describes only the board's columns is worse than missing, because the
 reader has no way to tell that the rule moved.
@@ -126,7 +126,7 @@ reader has no way to tell that the rule moved.
 
 #### Scenario: The team learns what to write
 - **WHEN** a reader opens the explanation of the phase breakdown
-- **THEN** it states that a tag with the configured prefix is what names the reason in the breakdown
+- **THEN** it states that the value chosen in the impediment field is what names the reason in the breakdown, and does not mention tags
 
 #### Scenario: The individual distribution explains the exclusion
 - **WHEN** a reader opens the explanation of the individual work distribution
@@ -134,13 +134,18 @@ reader has no way to tell that the rule moved.
 
 ### Requirement: The impediment breakdown has its own explanation
 The breakdown of waiting time by impediment reason SHALL carry an explanation of the same shape as
-every other, describing where a reason comes from, what the "no reason" bucket means, what the
-residual means, that a stretch under several reasons is split among them, and that the parts add up
-to the waiting figure shown on the board.
+every other, describing that a reason is the value of the impediment field, that a change of value
+moves the following time to the new reason, what the residual means, and that the parts add up to
+the waiting figure shown on the board. It SHALL also state that periods ingested before this rule
+show the old reasons until a full backfill reprocesses them.
 
 #### Scenario: The breakdown is explainable
 - **WHEN** a reader opens the information affordance on the impediment breakdown
-- **THEN** an explanation is shown covering the source of the reasons, the "no reason" bucket, the residual, the splitting of simultaneous reasons, and the fact that they sum to the waiting figure on the board
+- **THEN** an explanation is shown covering the field value as the source of the reasons, the change of value, the residual, and the fact that they sum to the waiting figure on the board
+
+#### Scenario: The explanation warns about history
+- **WHEN** a reader opens the explanation of the impediment breakdown
+- **THEN** it states that periods ingested before the rule changed keep the old reasons until reprocessed by a full backfill
 
 ### Requirement: The WIP explanation states what the count covers and why it is daily-only
 The WIP explanation SHALL state that the count covers the stretch between the team taking an item on
