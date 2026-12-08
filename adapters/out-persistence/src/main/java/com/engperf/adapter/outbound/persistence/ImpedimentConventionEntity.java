@@ -15,22 +15,14 @@ public class ImpedimentConventionEntity {
   @Column(name = "field_name")
   private String fieldName;
 
-  @Column(name = "tag_prefix")
-  private String tagPrefix;
-
   protected ImpedimentConventionEntity() {}
 
-  public ImpedimentConventionEntity(String id, String fieldName, String tagPrefix) {
+  public ImpedimentConventionEntity(String id, String fieldName) {
     this.id = id;
     this.fieldName = fieldName;
-    this.tagPrefix = tagPrefix;
   }
 
   public String getFieldName() {
     return fieldName;
-  }
-
-  public String getTagPrefix() {
-    return tagPrefix;
   }
 }

@@ -24,8 +24,7 @@ class WorkItemCommittedStretchTest {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final Instant NOW = Instant.parse("2026-09-30T00:00:00Z");
   private static final ImpedimentConvention OFF = ImpedimentConvention.off();
-  private static final ImpedimentConvention SIGNAL =
-      new ImpedimentConvention("Impediment", "Impedimento:");
+  private static final ImpedimentConvention SIGNAL = new ImpedimentConvention("Impediment");
 
   /** O board de User Story / Bug / Tech Debt, estado por estado. */
   private static final Function<String, Segment> BOARD =
@@ -96,8 +95,8 @@ class WorkItemCommittedStretchTest {
         updates(
             state("2026-09-21T00:00:00Z", "Ready"),
             state("2026-09-22T00:00:00Z", "Doing"),
-            tags("2026-09-23T00:00:00Z", "", "Impedimento:infra"),
-            tags("2026-09-24T00:00:00Z", "Impedimento:infra", ""),
+            impediment("2026-09-23T00:00:00Z", "", "infra"),
+            impediment("2026-09-24T00:00:00Z", "infra", ""),
             state("2026-09-25T00:00:00Z", "Done"));
 
     assertThat(committed(updates, SIGNAL))
@@ -173,11 +172,11 @@ class WorkItemCommittedStretchTest {
             + "\"}}}");
   }
 
-  private static JsonNode tags(String revisedDate, String from, String to) {
+  private static JsonNode impediment(String revisedDate, String from, String to) {
     return json(
         "{\"revisedDate\":\""
             + revisedDate
-            + "\",\"fields\":{\"System.Tags\":{\"oldValue\":\""
+            + "\",\"fields\":{\"Impediment\":{\"oldValue\":\""
             + from
             + "\",\"newValue\":\""
             + to

@@ -72,14 +72,13 @@ public class JpaPlatformConfigRepository implements PlatformConfigPort {
   public ImpedimentConvention getImpedimentConvention() {
     return impediment
         .findById(ID)
-        .map(e -> new ImpedimentConvention(e.getFieldName(), e.getTagPrefix()))
+        .map(e -> new ImpedimentConvention(e.getFieldName()))
         .orElseGet(ImpedimentConvention::off);
   }
 
   @Override
   public ImpedimentConvention saveImpedimentConvention(ImpedimentConvention convention) {
-    impediment.save(
-        new ImpedimentConventionEntity(ID, convention.fieldName(), convention.tagPrefix()));
+    impediment.save(new ImpedimentConventionEntity(ID, convention.fieldName()));
     return convention;
   }
 

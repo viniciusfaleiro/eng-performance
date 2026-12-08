@@ -83,15 +83,14 @@ class ConfigTest {
 
   @Test
   void impedimentConventionTrimsAndTreatsBlankAsAbsent() {
-    ImpedimentConvention c = new ImpedimentConvention("  Custom.Impediment ", "   ");
+    ImpedimentConvention c = new ImpedimentConvention("  Custom.Impediment ");
     assertThat(c.fieldName()).isEqualTo("Custom.Impediment");
-    assertThat(c.tagPrefix()).isNull();
     assertThat(c.enabled()).isTrue();
   }
 
   @Test
   void anEmptyImpedimentConventionRecognisesNothing() {
     assertThat(ImpedimentConvention.off().enabled()).isFalse();
-    assertThat(new ImpedimentConvention(null, "Impedimento:").enabled()).isTrue();
+    assertThat(new ImpedimentConvention("   ").enabled()).isFalse();
   }
 }

@@ -9,7 +9,7 @@ import com.engperf.domain.config.ImpedimentConvention;
 /**
  * Configuração de plataforma fixa: convenção de IA por trailer do Copilot. A convenção de
  * impedimento vem desligada por padrão — é o estado em que a maioria dos testes do adapter quer ler
- * as fases sem overlay — e o construtor de dois argumentos liga o sinal para quem o testa.
+ * as fases sem overlay — e o construtor com o campo liga o sinal para quem o testa.
  */
 final class FakeConfig implements PlatformConfigUseCase {
 
@@ -17,8 +17,8 @@ final class FakeConfig implements PlatformConfigUseCase {
 
   FakeConfig() {}
 
-  FakeConfig(String fieldName, String tagPrefix) {
-    this.impediment = new ImpedimentConvention(fieldName, tagPrefix);
+  FakeConfig(String fieldName) {
+    this.impediment = new ImpedimentConvention(fieldName);
   }
 
   @Override
@@ -27,8 +27,8 @@ final class FakeConfig implements PlatformConfigUseCase {
   }
 
   @Override
-  public ImpedimentConvention saveImpedimentConvention(String fieldName, String tagPrefix) {
-    impediment = new ImpedimentConvention(fieldName, tagPrefix);
+  public ImpedimentConvention saveImpedimentConvention(String fieldName) {
+    impediment = new ImpedimentConvention(fieldName);
     return impediment;
   }
 

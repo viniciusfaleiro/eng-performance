@@ -338,9 +338,9 @@ class AdoMapperTest {
   }
 
   /**
-   * Ponta a ponta com a convenção real: o payload cru do ADO (campo e tag mudando no mesmo
-   * histórico que as transições) chega ao {@code detail} com a espera corrigida e o motivo nomeado.
-   * O item passa as quatro horas em "Active", duas delas travadas.
+   * Ponta a ponta com a convenção real: o payload cru do ADO (o Picklist mudando no mesmo histórico
+   * que as transições) chega ao {@code detail} com a espera corrigida e o valor do campo como
+   * motivo. O item passa as quatro horas em "Active", duas delas travadas.
    */
   @Test
   void workItemAppliesTheImpedimentOverlayFromTheRealPayload() {
@@ -352,7 +352,7 @@ class AdoMapperTest {
             Instant.parse("2026-06-11T00:00:00Z"),
             "org",
             ParentRef.none(),
-            new ImpedimentConvention("Impediment", "Impedimento:"));
+            new ImpedimentConvention("Impediment"));
 
     assertThat(e.detail().get("active_h")).isEqualTo("2.0"); // 11:00→15:00 menos as 2h travadas
     assertThat(e.detail().get("wait_h")).isEqualTo("2.0"); // 12:00→14:00

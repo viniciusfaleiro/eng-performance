@@ -72,11 +72,11 @@ class AdminFixtures implements CommandLineRunner {
   }
 
   /**
-   * The common spelling, so a board that already uses it is read correctly before anyone opens
-   * Admin. Both values are editable there — the field has to match the <em>reference name</em> of
-   * the board's own field, which no default can know.
+   * The common reference name, so a board that already uses it is read correctly before anyone
+   * opens Admin. It is editable there — the field has to match the <em>reference name</em> of the
+   * board's own Picklist, which no default can know.
    */
   private void seedImpediment() {
-    config.saveImpedimentConvention("Impediment", "Impedimento:");
+    config.saveImpedimentConvention("Impediment");
   }
 }

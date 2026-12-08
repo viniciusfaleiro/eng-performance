@@ -61,11 +61,10 @@ public class ConfigController {
     return ImpedimentView.from(config.impedimentConvention());
   }
 
-  /** Both values blank is how an admin switches the impediment overlay off. */
+  /** A blank field is how an admin switches the impediment overlay off. */
   @PutMapping("/api/admin/impediment-convention")
   public ImpedimentView saveImpedimentConvention(@RequestBody ImpedimentRequest request) {
-    return ImpedimentView.from(
-        config.saveImpedimentConvention(request.fieldName(), request.tagPrefix()));
+    return ImpedimentView.from(config.saveImpedimentConvention(request.fieldName()));
   }
 
   @GetMapping("/api/admin/email")
