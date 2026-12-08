@@ -12,64 +12,67 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 /**
- * O board do time não tem coluna de bloqueio: o sinal é o campo e/ou a tag. Estes testes fixam o
- * que conta como impedido, de quando a quando, e de quem é o motivo — tudo lido do mesmo histórico
- * de {@code updates} que as transições de estado já usam, sem nenhuma chamada a mais.
+ * O board do time não tem coluna de bloqueio: o sinal é o campo Picklist de impedimento, e o valor
+ * escolhido nele é o motivo. Estes testes fixam o que conta como impedido, de quando a quando, e de
+ * quem é o motivo — tudo lido do mesmo histórico de {@code updates} que as transições de estado já
+ * usam, sem nenhuma chamada a mais.
  */
 class ImpedimentTimelineTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final Instant T0 = Instant.parse("2026-09-01T00:00:00Z");
   private static final Instant NOW = Instant.parse("2026-09-10T00:00:00Z");
-  private static final ImpedimentConvention CONVENTION =
-      new ImpedimentConvention("Impediment", "Impedimento:");
+  private static final ImpedimentConvention CONVENTION = new ImpedimentConvention("Impediment");
   private static final List<Interval> EVERYTHING =
       List.of(new Interval(T0.toEpochMilli(), NOW.toEpochMilli()));
 
   @Test
-  void theFieldMarksTimeAsImpededUntilItIsCleared() {
+  void theFieldValueMarksTimeAndNamesTheReason() {
     ImpedimentTimeline t =
-        timeline(field(h(0), "", "Yes"), field(h(10), "Yes", "None"), CONVENTION);
+        timeline(field(h(0), "", "Infra"), field(h(10), "Infra", "None"), CONVENTION);
 
     assertThat(t.isEmpty()).isFalse();
     assertThat(t.overlapMs(T0, NOW)).isEqualTo(10 * 3_600_000L);
-    assertThat(t.hoursByReason(EVERYTHING))
-        .containsExactly(Map.entry(ImpedimentTimeline.NO_REASON, 10.0));
+    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("infra", 10.0));
+    assertThat(t.label("infra")).isEqualTo("Infra");
   }
 
   @Test
-  void theTagMarksTimeAndNamesTheReason() {
+  void clearingTheFieldToBlankAlsoEndsTheImpediment() {
     ImpedimentTimeline t =
-        timeline(
-            tags(h(2), "", "Impedimento:infra"), tags(h(6), "Impedimento:infra", ""), CONVENTION);
+        timeline(field(h(2), "", "Cliente"), field(h(6), "Cliente", ""), CONVENTION);
 
     assertThat(t.overlapMs(T0, NOW)).isEqualTo(4 * 3_600_000L);
-    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("infra", 4.0));
+    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("cliente", 4.0));
   }
 
   /**
-   * Dois sinais ao mesmo tempo não impedem duas vezes: a união não pode somar mais que o relógio.
+   * Troca direta de valor: o item segue impedido sem interrupção, e cada trecho fica com o motivo
+   * que valia nele.
    */
   @Test
-  void bothSignalsOverlappingCountOnce() {
+  void aChangedValueSplitsTheStretchByValue() {
     ImpedimentTimeline t =
         timeline(
-            both(h(0), "", "Yes", "", "Impedimento:infra"),
-            both(h(5), "Yes", "None", "Impedimento:infra", ""),
+            field(h(0), "", "Infra"),
+            field(h(6), "Infra", "Cliente"),
+            field(h(10), "Cliente", "None"),
             CONVENTION);
 
-    assertThat(t.overlapMs(T0, NOW)).isEqualTo(5 * 3_600_000L);
-    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("infra", 5.0));
+    assertThat(t.hoursByReason(EVERYTHING))
+        .containsOnly(Map.entry("infra", 6.0), Map.entry("cliente", 4.0));
+    assertThat(t.blocked()).hasSize(1);
+    assertThat(t.overlapMs(T0, NOW)).isEqualTo(10 * 3_600_000L);
   }
 
   @Test
   void severalBlocksOfTheSameReasonAddUp() {
     ImpedimentTimeline t =
         timeline(
-            tags(h(0), "", "Impedimento:infra"),
-            tags(h(2), "Impedimento:infra", ""),
-            tags(h(20), "", "Impedimento:infra"),
-            tags(h(23), "Impedimento:infra", ""),
+            field(h(0), "", "Infra"),
+            field(h(2), "Infra", ""),
+            field(h(20), "", "Infra"),
+            field(h(23), "Infra", ""),
             CONVENTION);
 
     assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("infra", 5.0));
@@ -77,45 +80,33 @@ class ImpedimentTimelineTest {
   }
 
   @Test
-  void twoDifferentReasonsAreReportedApart() {
-    ImpedimentTimeline t =
-        timeline(
-            tags(h(0), "", "Impedimento:infra"),
-            tags(h(4), "Impedimento:infra", "Impedimento:aprovação"),
-            tags(h(6), "Impedimento:aprovação", ""),
-            CONVENTION);
-
-    assertThat(t.hoursByReason(EVERYTHING))
-        .containsOnly(Map.entry("infra", 4.0), Map.entry("aprovação", 2.0));
-  }
-
-  @Test
   void theSameReasonWrittenDifferentlyIsOneReason() {
     ImpedimentTimeline t =
         timeline(
-            tags(h(0), "", "Impedimento:Infra"),
-            tags(h(1), "Impedimento:Infra", "impedimento: infra"),
-            tags(h(3), "impedimento: infra", ""),
+            field(h(0), "", "Infra"),
+            field(h(1), "Infra", " infra "),
+            field(h(3), " infra ", ""),
             CONVENTION);
 
     assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("infra", 3.0));
     assertThat(t.label("infra")).isEqualTo("Infra"); // a primeira grafia vista
   }
 
+  /** O campo nunca produz o balde reservado da leitura: um valor com "?" vira outra chave. */
   @Test
-  void aTagWithOnlyThePrefixMarksTimeWithoutNamingAReason() {
-    ImpedimentTimeline t =
-        timeline(tags(h(0), "", "Impedimento:"), tags(h(3), "Impedimento:", ""), CONVENTION);
+  void aValueNeverCollidesWithTheReservedBucket() {
+    ImpedimentTimeline t = timeline(field(h(0), "", "?"), field(h(2), "?", ""), CONVENTION);
 
-    assertThat(t.hoursByReason(EVERYTHING))
-        .containsExactly(Map.entry(ImpedimentTimeline.NO_REASON, 3.0));
+    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("-", 2.0));
+    assertThat(t.label("-")).isEqualTo("?");
   }
 
+  /** Tag não é mais sinal: um item só com a tag antiga não está impedido. */
   @Test
-  void otherTagsAreIgnored() {
+  void tagsAreNotASignal() {
     ImpedimentTimeline t =
         timeline(
-            tags(h(0), "", "urgente; squad-a"), tags(h(3), "urgente; squad-a", ""), CONVENTION);
+            tags(h(0), "", "Impedimento:infra"), tags(h(3), "Impedimento:infra", ""), CONVENTION);
 
     assertThat(t.isEmpty()).isTrue();
   }
@@ -125,29 +116,27 @@ class ImpedimentTimelineTest {
     assertThat(timeline(field(h(0), "", "None"), field(h(3), "None", ""), CONVENTION).isEmpty())
         .isTrue();
     assertThat(ImpedimentTimeline.set("none")).isFalse();
+    assertThat(ImpedimentTimeline.set("NONE")).isFalse();
     assertThat(ImpedimentTimeline.set("  ")).isFalse();
     assertThat(ImpedimentTimeline.set("Dependência externa")).isTrue();
   }
 
   /**
-   * O sinal já ligado quando o histórico começa foi ligado antes de alguém editar: ler só o {@code
-   * newValue} dataria o impedimento no instante em que ele foi <em>retirado</em>.
+   * O valor já em vigor quando o histórico começa foi escolhido antes de alguém editar: ler só o
+   * {@code newValue} dataria o impedimento no instante em que ele foi <em>retirado</em>.
    */
   @Test
-  void aSignalAlreadyInForceCountsFromTheStartOfTheHistory() {
+  void aValueAlreadyInForceCountsFromTheStartOfTheHistory() {
     ImpedimentTimeline t =
-        timeline(
-            tags(h(0), "Impedimento:infra", "Impedimento:infra"),
-            tags(h(8), "Impedimento:infra", ""),
-            CONVENTION);
+        timeline(field(h(0), "Infra", "Infra"), field(h(8), "Infra", ""), CONVENTION);
 
     assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("infra", 8.0));
   }
 
-  /** Sinal ainda em vigor na última revisão corre até agora — a mesma ponta aberta do estado. */
+  /** Valor ainda em vigor na última revisão corre até agora — a mesma ponta aberta do estado. */
   @Test
-  void aSignalStillInForceRunsToNow() {
-    ImpedimentTimeline t = timeline(tags(h(0), "", "Impedimento:infra"), CONVENTION);
+  void aValueStillInForceRunsToNow() {
+    ImpedimentTimeline t = timeline(field(h(0), "", "Infra"), CONVENTION);
 
     assertThat(t.overlapMs(T0, NOW)).isEqualTo(9 * 24 * 3_600_000L);
   }
@@ -157,10 +146,10 @@ class ImpedimentTimelineTest {
   void theOpenRevisionIsDatedByChangedDate() {
     JsonNode updates =
         updates(
-            tags(h(0), "", "Impedimento:infra"),
+            field(h(0), "", "Infra"),
             raw(
                 "9999-01-01T00:00:00Z",
-                "\"System.Tags\":{\"oldValue\":\"Impedimento:infra\",\"newValue\":\"\"}"));
+                "\"Impediment\":{\"oldValue\":\"Infra\",\"newValue\":\"\"}"));
 
     ImpedimentTimeline t =
         ImpedimentTimeline.of("x", updates, CONVENTION, Instant.parse("2026-09-01T05:00:00Z"), NOW);
@@ -172,23 +161,21 @@ class ImpedimentTimelineTest {
   void anEmptyConventionRecognisesNothing() {
     ImpedimentTimeline t =
         timeline(
-            both(h(0), "", "Yes", "", "Impedimento:infra"),
-            both(h(5), "Yes", "None", "Impedimento:infra", ""),
-            ImpedimentConvention.off());
+            field(h(0), "", "Infra"), field(h(5), "Infra", "None"), ImpedimentConvention.off());
 
     assertThat(t.isEmpty()).isTrue();
     assertThat(t.overlapMs(T0, NOW)).isZero();
     assertThat(t.hoursByReason(EVERYTHING)).isEmpty();
   }
 
-  /** Só a convenção da tag: o campo deixa de ser lido, e o tempo marcado só por ele desaparece. */
+  /** Só o campo configurado é lido: outro reference name não impede. */
   @Test
-  void onlyTheConfiguredSignalIsRead() {
+  void onlyTheConfiguredFieldIsRead() {
     ImpedimentTimeline t =
         timeline(
-            field(h(0), "", "Yes"),
-            field(h(5), "Yes", "None"),
-            new ImpedimentConvention(null, "Impedimento:"));
+            field(h(0), "", "Infra"),
+            field(h(5), "Infra", "None"),
+            new ImpedimentConvention("Custom.Impediment"));
 
     assertThat(t.isEmpty()).isTrue();
   }
@@ -197,12 +184,28 @@ class ImpedimentTimelineTest {
   @Test
   void onlyImpedimentInsideTheCountedWindowsIsAttributed() {
     ImpedimentTimeline t =
-        timeline(
-            tags(h(0), "", "Impedimento:infra"), tags(h(10), "Impedimento:infra", ""), CONVENTION);
+        timeline(field(h(0), "", "Infra"), field(h(10), "Infra", ""), CONVENTION);
 
     List<Interval> window = List.of(new Interval(h(6).toEpochMilli(), h(8).toEpochMilli()));
 
     assertThat(t.hoursByReason(window)).containsExactly(Map.entry("infra", 2.0));
+  }
+
+  /** A invariante: a soma dos motivos é exatamente o tempo impedido. */
+  @Test
+  void theReasonsOfAnItemSumToItsImpededTime() {
+    ImpedimentTimeline t =
+        timeline(
+            field(h(0), "", "Infra"),
+            field(h(4), "Infra", "Cliente"),
+            field(h(9), "Cliente", "None"),
+            field(h(12), "None", "Aprovação"),
+            CONVENTION);
+
+    double sum =
+        t.hoursByReason(EVERYTHING).values().stream().mapToDouble(Double::doubleValue).sum();
+
+    assertThat(sum).isEqualTo(t.overlapMs(T0, NOW) / 3_600_000.0);
   }
 
   // ---- helpers ----
@@ -237,13 +240,6 @@ class ImpedimentTimelineTest {
     return raw(at.toString(), kv("System.Tags", from, to));
   }
 
-  private static JsonNode both(
-      Instant at, String fieldFrom, String fieldTo, String tagsFrom, String tagsTo) {
-    return raw(
-        at.toString(),
-        kv("Impediment", fieldFrom, fieldTo) + "," + kv("System.Tags", tagsFrom, tagsTo));
-  }
-
   private static String kv(String field, String from, String to) {
     return "\"" + field + "\":{\"oldValue\":\"" + from + "\",\"newValue\":\"" + to + "\"}";
   }
@@ -266,52 +262,5 @@ class ImpedimentTimelineTest {
     } catch (Exception e) {
       throw new RuntimeException(e);
     }
-  }
-
-  /**
-   * E5: dez horas sob duas tags são cinco para cada, não dez para cada. Somar cada motivo inteiro
-   * fazia os motivos passarem da espera do item, e o excedente sumia no truncamento do residual — a
-   * quebra parecia fechar enquanto estava errada.
-   */
-  @Test
-  void twoReasonsAtOnceSplitTheStretch() {
-    ImpedimentTimeline t =
-        timeline(
-            tags(h(0), "", "Impedimento:infra; Impedimento:negócio"),
-            tags(h(10), "Impedimento:infra; Impedimento:negócio", ""),
-            CONVENTION);
-
-    assertThat(t.hoursByReason(EVERYTHING))
-        .containsOnly(Map.entry("infra", 5.0), Map.entry("negócio", 5.0));
-  }
-
-  /** Sobreposição parcial: só o trecho comum se divide. */
-  @Test
-  void partlyOverlappingReasonsSplitOnlyTheOverlap() {
-    ImpedimentTimeline t =
-        timeline(
-            tags(h(0), "", "Impedimento:infra"),
-            tags(h(6), "Impedimento:infra", "Impedimento:infra; Impedimento:negócio"),
-            tags(h(10), "Impedimento:infra; Impedimento:negócio", ""),
-            CONVENTION);
-
-    assertThat(t.hoursByReason(EVERYTHING))
-        .containsOnly(Map.entry("infra", 8.0), Map.entry("negócio", 2.0));
-  }
-
-  /** A invariante: a soma dos motivos é exatamente o tempo impedido dentro das janelas. */
-  @Test
-  void theReasonsOfAnItemSumToItsImpededTime() {
-    ImpedimentTimeline t =
-        timeline(
-            both(h(0), "", "Yes", "", "Impedimento:infra"),
-            tags(h(4), "Impedimento:infra", "Impedimento:infra; Impedimento:negócio"),
-            both(h(9), "Yes", "None", "Impedimento:infra; Impedimento:negócio", ""),
-            CONVENTION);
-
-    double sum =
-        t.hoursByReason(EVERYTHING).values().stream().mapToDouble(Double::doubleValue).sum();
-
-    assertThat(sum).isEqualTo(t.overlapMs(T0, NOW) / 3_600_000.0);
   }
 }

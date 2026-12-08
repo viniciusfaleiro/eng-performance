@@ -63,17 +63,16 @@ class PlatformConfigServiceTest {
   void savesAndReadsBackTheImpedimentConvention() {
     assertThat(service.impedimentConvention().enabled()).isFalse();
 
-    service.saveImpedimentConvention("Custom.Impediment", "Impedimento:");
+    service.saveImpedimentConvention("Custom.Impediment");
 
     assertThat(service.impedimentConvention().fieldName()).isEqualTo("Custom.Impediment");
-    assertThat(service.impedimentConvention().tagPrefix()).isEqualTo("Impedimento:");
   }
 
   @Test
-  void clearingBothValuesSwitchesTheImpedimentSignalOff() {
-    service.saveImpedimentConvention("Impediment", "Impedimento:");
+  void clearingTheFieldSwitchesTheImpedimentSignalOff() {
+    service.saveImpedimentConvention("Impediment");
 
-    service.saveImpedimentConvention(" ", null);
+    service.saveImpedimentConvention(" ");
 
     assertThat(service.impedimentConvention().enabled()).isFalse();
   }

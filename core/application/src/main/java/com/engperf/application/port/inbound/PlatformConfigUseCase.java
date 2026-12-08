@@ -28,7 +28,7 @@ public interface PlatformConfigUseCase {
    */
   ImpedimentConvention impedimentConvention();
 
-  ImpedimentConvention saveImpedimentConvention(String fieldName, String tagPrefix);
+  ImpedimentConvention saveImpedimentConvention(String fieldName);
 
   SmtpSettings smtpSettings();
 

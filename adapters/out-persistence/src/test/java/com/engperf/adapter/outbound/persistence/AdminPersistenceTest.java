@@ -60,10 +60,10 @@ class AdminPersistenceTest {
   void persistsTheImpedimentConventionAndDefaultsToOffWithoutARow() {
     assertThat(config.getImpedimentConvention().enabled()).isFalse();
 
-    config.saveImpedimentConvention(new ImpedimentConvention("Custom.Impediment", "Impedimento:"));
+    config.saveImpedimentConvention(new ImpedimentConvention("Custom.Impediment"));
 
     assertThat(config.getImpedimentConvention())
-        .isEqualTo(new ImpedimentConvention("Custom.Impediment", "Impedimento:"));
+        .isEqualTo(new ImpedimentConvention("Custom.Impediment"));
 
     config.saveImpedimentConvention(ImpedimentConvention.off());
 

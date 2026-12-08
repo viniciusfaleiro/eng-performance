@@ -3,30 +3,6 @@
 ## Purpose
 TBD - created by archiving change impedimento-como-espera. Update Purpose after archive.
 ## Requirements
-### Requirement: Impediment is recognised from a configurable field or tag
-The system SHALL recognise that a work item was impeded from two signals on the item's own change
-history: a **field** whose value is neither empty nor "None" (case-insensitive), and a **tag** whose
-text starts with a configured **prefix**. Both the field's reference name and the tag prefix SHALL be
-configuration, not compiled-in values, because the field is custom per organisation and the prefix is
-the team's own wording. An item SHALL be considered impeded during an interval when **either** signal
-is in force, and the two signals overlapping SHALL NOT count the time twice.
-
-#### Scenario: The field marks the time as impeded
-- **WHEN** the configured field is set to a value other than empty or "None" and later cleared
-- **THEN** the interval between the two changes is impeded time
-
-#### Scenario: The tag marks the time as impeded
-- **WHEN** a tag starting with the configured prefix is added and later removed
-- **THEN** the interval between the two changes is impeded time
-
-#### Scenario: Both signals at once count once
-- **WHEN** the field and a matching tag are in force over overlapping intervals
-- **THEN** the overlapping time is counted once, not twice
-
-#### Scenario: An empty convention recognises nothing
-- **WHEN** neither the field name nor the tag prefix is configured
-- **THEN** no time is recognised as impeded and every flow figure is exactly what it was before the signal existed
-
 ### Requirement: Impeded time counts as waiting, not as work
 Impeded time SHALL be an **overlay** over the state classification, never a replacement for it: the
 item's states continue to classify its timeline as waiting, active, review or terminal, and the
@@ -55,45 +31,33 @@ every phase of the cycle time.
 - **THEN** the item's waiting, active and review hours still sum to the same total they did before
 
 ### Requirement: Impeded time is attributed to the reason the team wrote
-The **reason** for an impediment SHALL be the text that follows the configured tag prefix — a tag
-`Impedimento:infra` yields the reason `infra`. Reasons SHALL be compared case-insensitively and with
-surrounding whitespace ignored, so the same reason written differently is one reason, and SHALL be
-reported back in the spelling the team used.
+The **reason** for an impediment SHALL be the **value of the configured Picklist field** while the
+item was impeded — the field holding `Infra` yields the reason `Infra`. When the value changes from
+one reason to another without passing through empty or "None", each stretch SHALL be attributed to
+the value in force during it, and the item SHALL remain impeded across the change. Reasons SHALL be
+compared case-insensitively and with surrounding whitespace ignored, so the same value written
+differently is one reason, and SHALL be reported back in the spelling the board used.
 
-Impeded time that carries **no** reason — the field set with no matching tag — SHALL be attributed to
-a single reserved "no reason" bucket rather than discarded or invented, so the time is still visible
-as impediment. Reason attribution SHALL cover impeded time wherever it occurred, including time that
-was already waiting by state, because the breakdown has to account for the whole waiting figure.
+Reason attribution SHALL cover impeded time wherever it occurred inside the stretches the flow
+counts, including time that was already waiting by state, because the breakdown has to account for
+the whole waiting figure. The invariant SHALL hold: **the reasons of an item sum to its impeded
+time**, and they never exceed the item's waiting hours.
 
-A stretch covered by **more than one reason at the same time** SHALL be **split equally** among
-them: ten hours blocked under two reasons are five hours each, not ten hours twice. Attributing the
-whole stretch to each reason made the reasons add up to more than the item ever waited, and the
-excess was then hidden by clamping the residual at zero — so the breakdown looked consistent while
-being wrong. The invariant SHALL hold instead: **the reasons of an item sum to its impeded time**.
+#### Scenario: The reason is the field's value
+- **WHEN** a work item has the field set to `Infra` while impeded
+- **THEN** that impeded time is attributed to the reason `Infra`
 
-#### Scenario: The reason is the tag's suffix
-- **WHEN** a work item carries the tag `Impedimento:infra` while impeded
-- **THEN** that impeded time is attributed to the reason `infra`
+#### Scenario: A changed value splits the stretch by value
+- **WHEN** the field holds `Infra` for six hours and is then changed directly to `Cliente` for four hours before being cleared
+- **THEN** six hours are attributed to `Infra`, four hours to `Cliente`, and the item was impeded for ten hours
 
 #### Scenario: The same reason written differently is one reason
-- **WHEN** two intervals carry `Impedimento:Infra` and `impedimento: infra`
+- **WHEN** two intervals carry the values `Infra` and ` infra `
 - **THEN** their time is attributed to a single reason
-
-#### Scenario: Impediment without a reason is still visible
-- **WHEN** only the field marks the item as impeded, with no matching tag
-- **THEN** the time is attributed to the reserved "no reason" bucket
 
 #### Scenario: Reasons never exceed the waiting total
 - **WHEN** the reasons of an item are summed
 - **THEN** the sum is at most the item's waiting hours
-
-#### Scenario: Two reasons at once split the stretch
-- **WHEN** an item carries two impediment tags over the same ten hours
-- **THEN** each reason receives five hours
-
-#### Scenario: Partly overlapping reasons split only the overlap
-- **WHEN** one reason covers ten hours and a second covers the last four of them
-- **THEN** the first receives eight hours and the second two, summing to the ten hours impeded
 
 ### Requirement: The signal costs no additional request to Azure DevOps
 Reconstructing the impediment timeline SHALL reuse the work item's **change history already
@@ -127,4 +91,30 @@ them.
 #### Scenario: The recorded intervals are unchanged
 - **WHEN** the impediment signal is read for an item
 - **THEN** the intervals recorded for the item being worked on are exactly what they were, and the impeded stretches are recorded apart from them
+
+### Requirement: Impediment is recognised from the configured picklist field
+The system SHALL recognise that a work item was impeded from a single signal on the item's own
+change history: the configured **Picklist field** (by its reference name, e.g. `Impediment` or
+`Custom.Impediment`) holding a value that is neither empty nor "None" (case-insensitive). The
+field's reference name SHALL be configuration, not a compiled-in value, because the field is custom
+per organisation. Tags SHALL NOT be read as an impediment signal.
+
+An item whose field already held a value when its history starts SHALL be impeded from the start of
+that history, and a value still in force on the last revision SHALL run to the read instant.
+
+#### Scenario: The field marks the time as impeded
+- **WHEN** the configured field is set to a value other than empty or "None" and later cleared
+- **THEN** the interval between the two changes is impeded time
+
+#### Scenario: "None" is not an impediment
+- **WHEN** the configured field holds "None" (in any letter case)
+- **THEN** the time is not impeded
+
+#### Scenario: Tags are not a signal
+- **WHEN** a work item carries a tag such as `Impedimento:infra` and the configured field is empty
+- **THEN** no time is recognised as impeded
+
+#### Scenario: An empty convention recognises nothing
+- **WHEN** the field name is not configured
+- **THEN** no time is recognised as impeded and every flow figure is exactly what it was before the signal existed
 

@@ -38,14 +38,14 @@ final class ConfigDtos {
   record AiRequest(
       String strategy, String trailer, String tag, String regex, boolean caseSensitive) {}
 
-  record ImpedimentView(String fieldName, String tagPrefix) {
+  record ImpedimentView(String fieldName) {
 
     static ImpedimentView from(ImpedimentConvention c) {
-      return new ImpedimentView(c.fieldName(), c.tagPrefix());
+      return new ImpedimentView(c.fieldName());
     }
   }
 
-  record ImpedimentRequest(String fieldName, String tagPrefix) {}
+  record ImpedimentRequest(String fieldName) {}
 
   /**
    * {@code passwordSet} tells the UI whether a password is stored — the password itself never is.

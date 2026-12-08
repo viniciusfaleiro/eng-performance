@@ -228,7 +228,7 @@ class AdoSyncServiceTest {
 
     @Override
     public com.engperf.domain.config.ImpedimentConvention saveImpedimentConvention(
-        String fieldName, String tagPrefix) {
+        String fieldName) {
       return impedimentConvention();
     }
 

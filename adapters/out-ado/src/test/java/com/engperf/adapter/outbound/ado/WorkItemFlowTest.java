@@ -159,8 +159,7 @@ class WorkItemFlowTest {
 
   // ---- overlay de impedimento ----
 
-  private static final ImpedimentConvention SIGNAL =
-      new ImpedimentConvention("Impediment", "Impedimento:");
+  private static final ImpedimentConvention SIGNAL = new ImpedimentConvention("Impediment");
 
   /**
    * O caso que motivou a mudança: o item fica na coluna "Active" o tempo todo, mas parte dele está
@@ -171,8 +170,8 @@ class WorkItemFlowTest {
     JsonNode updates =
         updates(
             state("2026-09-20T00:00:00Z", "New", "Active"),
-            tags("2026-09-20T02:00:00Z", "", "Impedimento:infra"),
-            tags("2026-09-20T06:00:00Z", "Impedimento:infra", ""),
+            impediment("2026-09-20T02:00:00Z", "", "infra"),
+            impediment("2026-09-20T06:00:00Z", "infra", ""),
             state("2026-09-20T10:00:00Z", "Active", "Closed"));
 
     WorkItemFlow flow = WorkItemFlow.of("x", updates, CLASSIFY, null, CHANGED, NOW, SIGNAL);
@@ -189,8 +188,8 @@ class WorkItemFlowTest {
     JsonNode updates =
         updates(
             state("2026-09-20T00:00:00Z", "New", "Active"),
-            tags("2026-09-20T02:00:00Z", "", "Impedimento:infra"),
-            tags("2026-09-20T06:00:00Z", "Impedimento:infra", ""),
+            impediment("2026-09-20T02:00:00Z", "", "infra"),
+            impediment("2026-09-20T06:00:00Z", "infra", ""),
             state("2026-09-20T10:00:00Z", "Active", "Closed"));
 
     WorkItemFlow with = WorkItemFlow.of("x", updates, CLASSIFY, null, CHANGED, NOW, SIGNAL);
@@ -207,8 +206,8 @@ class WorkItemFlowTest {
         updates(
             state("2026-09-20T00:00:00Z", "New", "Active"),
             state("2026-09-20T04:00:00Z", "Active", "Code Review"),
-            tags("2026-09-20T04:00:00Z", "", "Impedimento:aprovação"),
-            tags("2026-09-20T07:00:00Z", "Impedimento:aprovação", ""),
+            impediment("2026-09-20T04:00:00Z", "", "aprovação"),
+            impediment("2026-09-20T07:00:00Z", "aprovação", ""),
             state("2026-09-20T07:00:00Z", "Code Review", "Closed"));
 
     WorkItemFlow flow = WorkItemFlow.of("x", updates, CLASSIFY, null, CHANGED, NOW, SIGNAL);
@@ -228,9 +227,9 @@ class WorkItemFlowTest {
     JsonNode updates =
         updates(
             state("2026-09-20T00:00:00Z", "New", "Active"),
-            tags("2026-09-20T02:00:00Z", "", "Impedimento:infra"),
+            impediment("2026-09-20T02:00:00Z", "", "infra"),
             state("2026-09-20T04:00:00Z", "Active", "Blocked"),
-            tags("2026-09-20T06:00:00Z", "Impedimento:infra", ""),
+            impediment("2026-09-20T06:00:00Z", "infra", ""),
             state("2026-09-20T08:00:00Z", "Blocked", "Closed"));
 
     WorkItemFlow flow = WorkItemFlow.of("x", updates, CLASSIFY, null, CHANGED, NOW, SIGNAL);
@@ -248,8 +247,8 @@ class WorkItemFlowTest {
         updates(
             state("2026-09-20T00:00:00Z", "New", "Active"),
             state("2026-09-20T02:00:00Z", "Active", "Blocked"),
-            tags("2026-09-20T03:00:00Z", "", "Impedimento:infra"),
-            tags("2026-09-20T05:00:00Z", "Impedimento:infra", ""),
+            impediment("2026-09-20T03:00:00Z", "", "infra"),
+            impediment("2026-09-20T05:00:00Z", "infra", ""),
             state("2026-09-20T06:00:00Z", "Blocked", "Closed"));
 
     WorkItemFlow signal = WorkItemFlow.of("x", updates, CLASSIFY, null, CHANGED, NOW, SIGNAL);
@@ -266,8 +265,8 @@ class WorkItemFlowTest {
     JsonNode updates =
         updates(
             state("2026-09-20T00:00:00Z", "New", "Active"),
-            both("2026-09-20T01:00:00Z", "", "Yes", "", "Impedimento:infra"),
-            both("2026-09-20T09:00:00Z", "Yes", "None", "Impedimento:infra", ""),
+            impediment("2026-09-20T01:00:00Z", "", "infra"),
+            impediment("2026-09-20T09:00:00Z", "infra", "None"),
             state("2026-09-20T10:00:00Z", "Active", "Closed"));
 
     WorkItemFlow flow = WorkItemFlow.of("x", updates, CLASSIFY, null, CHANGED, NOW, SIGNAL);
@@ -282,8 +281,8 @@ class WorkItemFlowTest {
   void impedimentBeforeTheFirstWorkIsIgnoredLikeTheBacklog() {
     JsonNode updates =
         updates(
-            tags("2026-09-19T00:00:00Z", "", "Impedimento:infra"),
-            tags("2026-09-19T10:00:00Z", "Impedimento:infra", ""),
+            impediment("2026-09-19T00:00:00Z", "", "infra"),
+            impediment("2026-09-19T10:00:00Z", "infra", ""),
             state("2026-09-20T00:00:00Z", "New", "Active"),
             state("2026-09-20T04:00:00Z", "Active", "Closed"));
 
@@ -299,8 +298,8 @@ class WorkItemFlowTest {
     JsonNode updates =
         updates(
             state("2026-09-20T00:00:00Z", "New", "Active"),
-            tags("2026-09-20T02:00:00Z", "", "Impedimento:Infra de CI"),
-            tags("2026-09-20T06:00:00Z", "Impedimento:Infra de CI", ""),
+            impediment("2026-09-20T02:00:00Z", "", "Infra de CI"),
+            impediment("2026-09-20T06:00:00Z", "Infra de CI", ""),
             state("2026-09-20T10:00:00Z", "Active", "Closed"));
 
     Map<String, String> detail = new HashMap<>();
@@ -325,8 +324,8 @@ class WorkItemFlowTest {
     JsonNode updates =
         updates(
             state("2026-09-20T00:00:00Z", "New", "Active"),
-            tags("2026-09-20T02:00:00Z", "", "Impedimento:infra"),
-            tags("2026-09-20T06:00:00Z", "Impedimento:infra", ""),
+            impediment("2026-09-20T02:00:00Z", "", "infra"),
+            impediment("2026-09-20T06:00:00Z", "infra", ""),
             state("2026-09-20T10:00:00Z", "Active", "Closed"));
 
     Map<String, String> detail = new HashMap<>();
@@ -336,30 +335,14 @@ class WorkItemFlowTest {
     assertThat(detail.keySet()).noneMatch(k -> k.startsWith("impeded"));
   }
 
-  private static JsonNode tags(String revisedDate, String from, String to) {
-    return json(
-        "{\"revisedDate\":\""
-            + revisedDate
-            + "\",\"fields\":{\"System.Tags\":{\"oldValue\":\""
-            + from
-            + "\",\"newValue\":\""
-            + to
-            + "\"}}}");
-  }
-
-  private static JsonNode both(
-      String revisedDate, String fieldFrom, String fieldTo, String tagsFrom, String tagsTo) {
+  private static JsonNode impediment(String revisedDate, String from, String to) {
     return json(
         "{\"revisedDate\":\""
             + revisedDate
             + "\",\"fields\":{\"Impediment\":{\"oldValue\":\""
-            + fieldFrom
+            + from
             + "\",\"newValue\":\""
-            + fieldTo
-            + "\"},\"System.Tags\":{\"oldValue\":\""
-            + tagsFrom
-            + "\",\"newValue\":\""
-            + tagsTo
+            + to
             + "\"}}}");
   }
 }

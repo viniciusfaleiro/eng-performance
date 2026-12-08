@@ -31,7 +31,12 @@ final class ImpedimentBreakdown {
 
   private static final String LABEL = "impeded_label:";
 
-  /** The reason bucket for impeded time nobody labelled — the raw key the ingestion reserves. */
+  /**
+   * The reason bucket for impeded time nobody labelled. The ingestion no longer writes it — the
+   * impediment is now the Picklist field, whose value <em>is</em> the reason — but events ingested
+   * under the old tag rule still carry it until a full backfill rewrites them, and without this
+   * they would show up as a reason literally called "?".
+   */
   private static final String NO_REASON = "?";
 
   private ImpedimentBreakdown() {}

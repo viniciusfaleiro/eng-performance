@@ -78,12 +78,12 @@ final class ViewExplanations {
                   + " Review' dos dias 9 a 10 e concluído dia 10: Ativo 48h, Espera 48h, Review"
                   + " 24h — cycle time de 120h. Os 4 dias entre criação e início não aparecem em"
                   + " nenhuma fase.\n\nMesmo item, mas sem a coluna 'Blocked': ele fica em"
-                  + " 'Active' do dia 5 ao 9 e, dos dias 7 a 9, com a tag 'Impedimento:infra'. O"
-                  + " resultado é o mesmo — 48h de Espera —, porque o impedimento é lido onde ele"
-                  + " aconteceu.\n\nPara o time usar bem: marcar o impedimento é o que faz esse"
-                  + " tempo aparecer, e escrever o motivo na tag ('Impedimento:infra') é o que"
-                  + " nomeia a fatia quando alguém abre a Espera. Marcar só o campo de"
-                  + " impedimento conta o tempo, mas cai em 'Sem motivo'. E o estado chamado"
+                  + " 'Active' do dia 5 ao 9 e, dos dias 7 a 9, com o campo de impedimento em"
+                  + " 'Infra'. O resultado é o mesmo — 48h de Espera —, porque o impedimento é"
+                  + " lido onde ele aconteceu.\n\nPara o time usar bem: escolher um valor no"
+                  + " campo de impedimento é o que faz esse tempo aparecer, e o valor escolhido"
+                  + " ('Infra', 'Cliente'…) é o que nomeia a fatia quando alguém abre a Espera."
+                  + " Voltar o campo para vazio ou 'None' encerra o impedimento. E o estado chamado"
                   + " 'Homologação' cai em Ativo, não em Review, porque nenhuma das palavras-chave"
                   + " aparece no nome: renomear para 'Em homologação (QA)' passa a classificá-lo"
                   + " como Review."),
@@ -104,24 +104,25 @@ final class ViewExplanations {
           "impediment_reasons",
           new MetricExplanation(
               "De que a Espera do período foi feita: cada motivo de impedimento que o time"
-                  + " escreveu, o que foi impedimento sem motivo declarado, e o que foi fila do"
-                  + " board sem nenhum impedimento marcado. Cada fatia vem em horas e em"
+                  + " escolheu no campo de impedimento, e o que foi fila do board sem nenhum"
+                  + " impedimento marcado. Cada fatia vem em horas e em"
                   + " percentual, e as fatias somam exatamente a Espera mostrada no board.",
-              "Work items do Azure Boards: o campo de impedimento e as tags com o prefixo"
-                  + " configurado em Admin, lidos do histórico de mudanças do item.",
-              "O motivo é o texto depois do prefixo da tag — 'Impedimento:infra' vira 'infra',"
-                  + " ignorando maiúsculas e espaços, de modo que a mesma palavra escrita de"
-                  + " formas diferentes é um motivo só. 'Sem motivo' é o tempo impedido sem tag que"
-                  + " o nomeie (o campo marcado, tipicamente). 'Fila do board' é o que"
+              "Work items do Azure Boards: o campo de impedimento (um Picklist) configurado em"
+                  + " Admin, lido do histórico de mudanças do item.",
+              "O motivo é o valor do campo enquanto o item esteve impedido — 'Infra' vira a"
+                  + " fatia 'Infra', ignorando maiúsculas e espaços, de modo que o mesmo valor"
+                  + " escrito de formas diferentes é um motivo só. Se o valor muda direto de um"
+                  + " motivo para outro, o tempo seguinte passa para o novo. 'Fila do board' é o que"
                   + " sobra da Espera, e é calculado por subtração — nunca acumulado em paralelo,"
                   + " para não poder discordar do total.",
               "Impedimento registrado antes do trabalho começar, que fica no backlog e não entra"
-                  + " em fase nenhuma. Um trecho travado por dois motivos ao mesmo tempo é dividido"
-                  + " entre eles — dez horas sob duas tags são cinco para cada, não dez para cada.",
+                  + " em fase nenhuma. Tags não contam: só o campo. Períodos ingeridos antes"
+                  + " dessa regra ainda mostram os motivos antigos (das tags, e 'Sem motivo') até"
+                  + " um backfill completo reprocessá-los.",
               "Cada card da visão diz a que data ou intervalo o item dele pertence; a visão"
                   + " não tem recorte próprio de tempo além do período selecionado.",
-              "De 8h de Espera no board: 4,8h 'infra' (60%), 1,2h 'aprovação' (15%), 0,8h 'Sem"
-                  + " motivo' (10%) e 1,2h de fila (15%). A soma das horas dos itens do período"
+              "De 8h de Espera no board: 4,8h 'Infra' (60%), 1,2h 'Aprovação' (15%), 0,8h"
+                  + " 'Cliente' (10%) e 1,2h de fila (15%). A soma das horas dos itens do período"
                   + " aparece ao lado como contexto, e é outro número: ela soma a população"
                   + " inteira, enquanto o board mostra o ciclo típico.\n\nA linha de cobertura ao lado diz em"
                   + " quantos itens havia algum sinal de impedimento. Se ela diz 0 de 20, a"

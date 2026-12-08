@@ -20,8 +20,9 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
  * Convenção de impedimento pela API de admin: o PUT grava e o GET devolve o que foi gravado, e
- * limpar os dois campos é o gesto que desliga o sinal — sem isso não há como voltar atrás numa
- * configuração errada sem deploy.
+ * limpar o campo é o gesto que desliga o sinal — sem isso não há como voltar atrás numa
+ * configuração errada sem deploy. O prefixo de tag não existe mais: um cliente antigo que ainda o
+ * mande não quebra, e ele não volta na resposta.
  */
 class ImpedimentConventionApiTest {
 
@@ -44,18 +45,17 @@ class ImpedimentConventionApiTest {
     mvc.perform(get("/api/admin/impediment-convention"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.fieldName").value("Custom.Impediment"))
-        .andExpect(jsonPath("$.tagPrefix").value("Impedimento:"));
+        .andExpect(jsonPath("$.tagPrefix").doesNotExist());
   }
 
   @Test
-  void blankValuesSwitchTheSignalOff() throws Exception {
+  void aBlankFieldSwitchesTheSignalOff() throws Exception {
     mvc.perform(
             put("/api/admin/impediment-convention")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"fieldName\":\"  \",\"tagPrefix\":null}"))
+                .content("{\"fieldName\":\"  \"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.fieldName").doesNotExist())
-        .andExpect(jsonPath("$.tagPrefix").doesNotExist());
+        .andExpect(jsonPath("$.fieldName").doesNotExist());
   }
 
   private static final class FakeConfig implements PlatformConfigUseCase {
@@ -67,8 +67,8 @@ class ImpedimentConventionApiTest {
     }
 
     @Override
-    public ImpedimentConvention saveImpedimentConvention(String fieldName, String tagPrefix) {
-      impediment = new ImpedimentConvention(fieldName, tagPrefix);
+    public ImpedimentConvention saveImpedimentConvention(String fieldName) {
+      impediment = new ImpedimentConvention(fieldName);
       return impediment;
     }
 

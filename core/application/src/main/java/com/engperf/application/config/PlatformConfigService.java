@@ -52,8 +52,8 @@ public final class PlatformConfigService implements PlatformConfigUseCase {
   }
 
   @Override
-  public ImpedimentConvention saveImpedimentConvention(String fieldName, String tagPrefix) {
-    return port.saveImpedimentConvention(new ImpedimentConvention(fieldName, tagPrefix));
+  public ImpedimentConvention saveImpedimentConvention(String fieldName) {
+    return port.saveImpedimentConvention(new ImpedimentConvention(fieldName));
   }
 
   @Override

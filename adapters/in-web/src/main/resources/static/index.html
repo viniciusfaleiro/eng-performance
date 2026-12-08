@@ -2063,26 +2063,25 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(
       '<div class="form-grid"><label>Regex de detecção<input id="ia_regex" value="'+(AI_CFG.regex||"")+'" /></label><label>Janela de backfill (meses)<input id="ia_backfill" value="6" /></label></div>'+
       '<button class="btn" data-aact="save">Salvar convenção</button>';
   }
-  /* Convenção de impedimento: o campo e a tag que dizem que um item parou. Nomear o campo pelo
-     reference name é o detalhe que mais erra — o label exibido no board não funciona —, e deixar
-     os dois vazios é o jeito de desligar o overlay sem deploy. */
+  /* Convenção de impedimento: o campo Picklist que diz que um item parou e, pelo valor, por quê.
+     Nomear o campo pelo reference name é o detalhe que mais erra — o label exibido no board não
+     funciona —, e deixar o campo vazio é o jeito de desligar o overlay sem deploy. */
   function adminImpediment(){
     const c=IMP_CFG||{};
-    const on=c.fieldName||c.tagPrefix;
+    const on=c.fieldName;
     const badge=on?'<span class="status-dot"><i style="background:var(--good)"></i>Sinal ativo</span>'
       :'<span class="status-dot"><i style="background:var(--muted)"></i>Desligado — a Espera vem só dos estados do board</span>';
     return '<div class="callout">O tempo em que um work item esteve <b>impedido</b> conta como <b>Espera</b>, '+
       'mesmo que ele estivesse numa coluna de trabalho — é o que corrige o Flow Efficiency num board sem coluna de bloqueio. '+
-      'O sinal são dois: o <b>campo</b> de impedimento (valor diferente de vazio e de "None") e a <b>tag</b> com um prefixo. '+
-      'O texto depois do prefixo é o <b>motivo</b>: <span class="code">Impedimento:infra</span> aparece como <b>infra</b> na quebra da Espera.</div>'+
+      'O sinal é o <b>campo</b> de impedimento (um Picklist): o item está impedido enquanto o campo tem valor diferente de vazio e de "None", '+
+      'e o <b>valor</b> escolhido é o <b>motivo</b> — <span class="code">Infra</span> aparece como <b>Infra</b> na quebra da Espera.</div>'+
       '<div style="display:flex;align-items:center;gap:14px;margin:14px 0">'+badge+'</div>'+
       '<div class="form-grid">'+
         '<label>Campo (reference name)<input id="imp_field" value="'+escHtml(c.fieldName||"")+'" placeholder="Impediment" /></label>'+
-        '<label>Prefixo da tag<input id="imp_prefix" value="'+escHtml(c.tagPrefix||"")+'" placeholder="Impedimento:" /></label>'+
       '</div>'+
       '<div class="card-note" style="margin:10px 0 14px">O campo é o <b>reference name</b> da API '+
       '(<span class="code">Impediment</span>, <span class="code">Custom.Impediment</span>) — não o rótulo que o board mostra. '+
-      'Deixar os dois em branco desliga o sinal: nenhum item é lido como impedido e as fases voltam a sair só dos estados. '+
+      'Deixar o campo em branco desliga o sinal: nenhum item é lido como impedido e as fases voltam a sair só dos estados. '+
       'A regra vale para o que for sincronizado a partir de agora; períodos já ingeridos só mudam reprocessando.</div>'+
       '<button class="btn" data-aact="save">Salvar convenção</button>';
   }
@@ -2363,7 +2362,7 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(
         jput("/api/admin/ai-convention",{strategy:"trailer",trailer:AI_CFG.trailer,tag:AI_CFG.tag,regex:mval("ia_regex"),caseSensitive:!!AI_CFG.caseSensitive})
           .then(loadFromApi).then(()=>toast("Convenção salva")).catch(apiErr);
       } else if(state.adminTab==="impedimento"){
-        jput("/api/admin/impediment-convention",{fieldName:mval("imp_field")||null,tagPrefix:mval("imp_prefix")||null})
+        jput("/api/admin/impediment-convention",{fieldName:mval("imp_field")||null})
           .then(loadFromApi).then(()=>toast("Convenção de impedimento salva")).catch(apiErr);
       } else if(state.adminTab==="email"){
         jput("/api/admin/email",{
