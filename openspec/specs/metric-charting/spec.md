@@ -5,9 +5,7 @@ Defines how a metric's period series is rendered as a chart in the served UI —
 anchored at zero, grouped bars for two overlaid series, full hoverability per period, visual
 distinction for the partial current period, and the evolution percentage shown next to the
 dashboard hero chart's title. Created by archiving change graficos-linha-para-barra.
-
 ## Requirements
-
 ### Requirement: Metric series render as bar charts anchored at zero
 The system SHALL render a metric's period series as a bar chart with the value axis anchored at
 zero — the axis minimum SHALL always be zero, never shifted up toward the data's minimum value, so
@@ -52,3 +50,22 @@ the variation the zero-anchored axis visually compresses is still readable as a 
 #### Scenario: Hero chart shows the evolution chip
 - **WHEN** a dashboard's hero chart is rendered
 - **THEN** the current period's evolution percentage is shown next to the chart title
+
+### Requirement: Charts are drawn at the container's width from served values only
+Every chart SHALL be drawn at the real width of its container, so axis text keeps the interface's
+size on any screen, and SHALL be redrawn when the viewport is resized. A chart SHALL plot only
+values served by the API: while the data is loading or absent it SHALL say so instead of drawing
+placeholder values. A series SHALL be plotted in the same unit as the card of its metric.
+
+#### Scenario: Chart follows the viewport
+- **WHEN** the viewport width changes
+- **THEN** each visible chart is redrawn at its container's new width with axis text at the same size
+
+#### Scenario: No placeholder values
+- **WHEN** the series of a chart has not arrived or the API published none
+- **THEN** the chart area states that it is loading or has no data and draws no bars
+
+#### Scenario: Ratio series read as percentages
+- **WHEN** the series of a ratio metric such as flow efficiency is plotted
+- **THEN** its values are shown as percentages, matching the metric's card
+
