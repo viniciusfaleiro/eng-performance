@@ -24,7 +24,8 @@ class WorkItemCommittedStretchTest {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final Instant NOW = Instant.parse("2026-09-30T00:00:00Z");
   private static final ImpedimentConvention OFF = ImpedimentConvention.off();
-  private static final ImpedimentConvention SIGNAL = new ImpedimentConvention("Impediment");
+  private static final ImpedimentConvention SIGNAL =
+      new ImpedimentConvention(ImpedimentConvention.DEFAULT_FIELDS);
 
   /** O board de User Story / Bug / Tech Debt, estado por estado. */
   private static final Function<String, Segment> BOARD =
@@ -176,7 +177,7 @@ class WorkItemCommittedStretchTest {
     return json(
         "{\"revisedDate\":\""
             + revisedDate
-            + "\",\"fields\":{\"Impediment\":{\"oldValue\":\""
+            + "\",\"fields\":{\"Custom.impediment\":{\"oldValue\":\""
             + from
             + "\",\"newValue\":\""
             + to

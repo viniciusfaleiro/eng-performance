@@ -352,7 +352,7 @@ class AdoMapperTest {
             Instant.parse("2026-06-11T00:00:00Z"),
             "org",
             ParentRef.none(),
-            new ImpedimentConvention("Impediment"));
+            new ImpedimentConvention(ImpedimentConvention.DEFAULT_FIELDS));
 
     assertThat(e.detail().get("active_h")).isEqualTo("2.0"); // 11:00→15:00 menos as 2h travadas
     assertThat(e.detail().get("wait_h")).isEqualTo("2.0"); // 12:00→14:00

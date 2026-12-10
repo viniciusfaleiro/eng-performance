@@ -49,6 +49,16 @@ class ImpedimentConventionApiTest {
   }
 
   @Test
+  void aListOfFieldsIsNormalisedAndKeptAsOneString() throws Exception {
+    mvc.perform(
+            put("/api/admin/impediment-convention")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"fieldName\":\" Custom.impediment , , Custom.Impedimento \"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.fieldName").value("Custom.impediment, Custom.Impedimento"));
+  }
+
+  @Test
   void aBlankFieldSwitchesTheSignalOff() throws Exception {
     mvc.perform(
             put("/api/admin/impediment-convention")

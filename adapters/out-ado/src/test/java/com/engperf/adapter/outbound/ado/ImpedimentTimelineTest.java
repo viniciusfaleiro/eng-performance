@@ -22,7 +22,8 @@ class ImpedimentTimelineTest {
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final Instant T0 = Instant.parse("2026-09-01T00:00:00Z");
   private static final Instant NOW = Instant.parse("2026-09-10T00:00:00Z");
-  private static final ImpedimentConvention CONVENTION = new ImpedimentConvention("Impediment");
+  private static final ImpedimentConvention CONVENTION =
+      new ImpedimentConvention("Custom.impediment, Custom.Impedimento");
   private static final List<Interval> EVERYTHING =
       List.of(new Interval(T0.toEpochMilli(), NOW.toEpochMilli()));
 
@@ -149,7 +150,7 @@ class ImpedimentTimelineTest {
             field(h(0), "", "Infra"),
             raw(
                 "9999-01-01T00:00:00Z",
-                "\"Impediment\":{\"oldValue\":\"Infra\",\"newValue\":\"\"}"));
+                "\"Custom.impediment\":{\"oldValue\":\"Infra\",\"newValue\":\"\"}"));
 
     ImpedimentTimeline t =
         ImpedimentTimeline.of("x", updates, CONVENTION, Instant.parse("2026-09-01T05:00:00Z"), NOW);
@@ -175,7 +176,7 @@ class ImpedimentTimelineTest {
         timeline(
             field(h(0), "", "Infra"),
             field(h(5), "Infra", "None"),
-            new ImpedimentConvention("Custom.Impediment"));
+            new ImpedimentConvention("Custom.Bloqueio"));
 
     assertThat(t.isEmpty()).isTrue();
   }
@@ -208,6 +209,119 @@ class ImpedimentTimelineTest {
     assertThat(sum).isEqualTo(t.overlapMs(T0, NOW) / 3_600_000.0);
   }
 
+  // ---- vários campos ----
+
+  /** O Core Card só usa {@code Custom.Impedimento}: o segundo campo da lista também é sinal. */
+  @Test
+  void anItemWithOnlyTheSecondFieldIsImpeded() {
+    ImpedimentTimeline t =
+        timeline(second(h(0), "None", "Parceiro"), second(h(5), "Parceiro", "None"), CONVENTION);
+
+    assertThat(t.overlapMs(T0, NOW)).isEqualTo(5 * 3_600_000L);
+    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("parceiro", 5.0));
+  }
+
+  /**
+   * O histórico real da Plataforma: None → Parceiro → Infra → Parceiro, sem sair do impedimento.
+   */
+  @Test
+  void anItemWithOnlyTheFirstFieldFollowsEachValue() {
+    ImpedimentTimeline t =
+        timeline(
+            field(h(0), "None", "Parceiro"),
+            field(h(2), "Parceiro", "Infra"),
+            field(h(5), "Infra", "Parceiro"),
+            field(h(6), "Parceiro", "None"),
+            CONVENTION);
+
+    assertThat(t.hoursByReason(EVERYTHING))
+        .containsOnly(Map.entry("parceiro", 3.0), Map.entry("infra", 3.0));
+    assertThat(t.blocked()).hasSize(1);
+  }
+
+  /**
+   * Os dois campos setados ao mesmo tempo: o primeiro da lista dá o motivo, e as horas contam uma
+   * vez só. Quando ele é limpo, o segundo assume o trecho seguinte.
+   */
+  @Test
+  void whenBothFieldsAreSetTheFirstOfTheListPrevailsWithoutDoubleCounting() {
+    ImpedimentTimeline t =
+        timeline(
+            second(h(0), "", "Infra"),
+            field(h(2), "", "Parceiro"),
+            field(h(6), "Parceiro", "None"),
+            second(h(8), "Infra", "None"),
+            CONVENTION);
+
+    assertThat(t.hoursByReason(EVERYTHING))
+        .containsOnly(Map.entry("infra", 4.0), Map.entry("parceiro", 4.0));
+    assertThat(t.overlapMs(T0, NOW)).isEqualTo(8 * 3_600_000L);
+    assertThat(t.blocked()).hasSize(1);
+  }
+
+  /** A ordem da lista é a prioridade: invertida, o mesmo histórico dá o outro motivo. */
+  @Test
+  void theOrderOfTheListIsThePriority() {
+    JsonNode a = second(h(0), "", "Infra");
+    JsonNode b = field(h(0), "", "Parceiro");
+    JsonNode c = field(h(4), "Parceiro", "");
+    JsonNode d = second(h(4), "Infra", "");
+
+    assertThat(timeline(a, b, c, d, CONVENTION).hoursByReason(EVERYTHING))
+        .containsExactly(Map.entry("parceiro", 4.0));
+    assertThat(
+            timeline(a, b, c, d, new ImpedimentConvention("Custom.Impedimento, Custom.impediment"))
+                .hoursByReason(EVERYTHING))
+        .containsExactly(Map.entry("infra", 4.0));
+  }
+
+  /** O campo inicial de cada um vem do oldValue da sua própria primeira mudança. */
+  @Test
+  void eachFieldIsSeededByItsOwnFirstChange() {
+    ImpedimentTimeline t =
+        timeline(
+            field(h(0), "", "Infra"),
+            second(h(6), "Business", ""),
+            field(h(8), "Infra", ""),
+            CONVENTION);
+
+    // Custom.Impedimento já estava em Business antes da primeira mudança dele: o item segue
+    // impedido
+    // até h(8), sempre por Infra, que vem antes na lista.
+    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("infra", 8.0));
+  }
+
+  @Test
+  void fieldNamesMatchRegardlessOfLetterCase() {
+    ImpedimentTimeline t =
+        timeline(
+            field(h(0), "", "Infra"),
+            field(h(3), "Infra", "None"),
+            new ImpedimentConvention("custom.IMPEDIMENT"));
+
+    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("infra", 3.0));
+  }
+
+  @Test
+  void aListWithSpacesAndEmptyEntriesIsRead() {
+    ImpedimentTimeline t =
+        timeline(
+            second(h(0), "", "Cyber"),
+            second(h(2), "Cyber", ""),
+            new ImpedimentConvention("  , Custom.impediment ,, Custom.Impedimento , "));
+
+    assertThat(t.hoursByReason(EVERYTHING)).containsExactly(Map.entry("cyber", 2.0));
+  }
+
+  @Test
+  void anEmptyListSwitchesTheSignalOff() {
+    ImpedimentTimeline t =
+        timeline(
+            field(h(0), "", "Infra"), second(h(5), "", "Infra"), new ImpedimentConvention(" , "));
+
+    assertThat(t.isEmpty()).isTrue();
+  }
+
   // ---- helpers ----
 
   private static Instant h(int hours) {
@@ -233,7 +347,11 @@ class ImpedimentTimelineTest {
   }
 
   private static JsonNode field(Instant at, String from, String to) {
-    return raw(at.toString(), kv("Impediment", from, to));
+    return raw(at.toString(), kv("Custom.impediment", from, to));
+  }
+
+  private static JsonNode second(Instant at, String from, String to) {
+    return raw(at.toString(), kv("Custom.Impedimento", from, to));
   }
 
   private static JsonNode tags(Instant at, String from, String to) {

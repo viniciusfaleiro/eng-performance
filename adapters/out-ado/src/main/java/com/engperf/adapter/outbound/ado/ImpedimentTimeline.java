@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -24,8 +25,10 @@ import org.slf4j.LoggerFactory;
  * before/after of every field, which is why reading the signal costs no request of its own.
  *
  * <p>The field answers both questions at once: a value other than blank or "None" says
- * <em>that</em> the item stood still, and the value itself says <em>why</em>. A Picklist holds one
- * value at a time, so the reasons of an item never overlap and always sum to its impeded time.
+ * <em>that</em> the item stood still, and the value itself says <em>why</em>. An organisation may
+ * have more than one such field (one per process), so the convention is a priority list: the item
+ * is impeded while any of them is set, and the first one set names the reason. One reason at a time
+ * is what keeps the reasons of an item from overlapping, so they always sum to its impeded time.
  */
 final class ImpedimentTimeline {
 
@@ -52,10 +55,13 @@ final class ImpedimentTimeline {
   /**
    * Reconstructs the timeline from the item's update history.
    *
-   * <p>The value before the first recorded change is taken from that change's {@code oldValue}, so
-   * an item impeded at creation is impeded from the start of its history rather than from the
-   * moment someone happened to edit the field. A value still in force on the last revision runs to
-   * {@code now} — the same open end the state reconstruction gives the item's current state.
+   * <p>Every configured field is followed at once. The value of each field before its first
+   * recorded change is taken from that change's {@code oldValue}, so an item impeded at creation is
+   * impeded from the start of its history rather than from the moment someone happened to edit the
+   * field. Between two changes the item is impeded while any field is set, and the stretch goes to
+   * the first field of the list that is set — one reason at a time, so no hour is counted twice. A
+   * value still in force on the last revision runs to {@code now} — the same open end the state
+   * reconstruction gives the item's current state.
    */
   static ImpedimentTimeline of(
       String wiId,
@@ -66,7 +72,8 @@ final class ImpedimentTimeline {
     if (convention == null || !convention.enabled()) {
       return EMPTY;
     }
-    List<Change> changes = changes(wiId, updates, convention, changed, now);
+    List<String> fields = convention.fieldNames();
+    List<Change> changes = changes(wiId, updates, fields, changed, now);
     if (changes.isEmpty()) {
       return EMPTY;
     }
@@ -74,16 +81,20 @@ final class ImpedimentTimeline {
     Map<String, List<Interval>> reasonRaw = new LinkedHashMap<>();
     Map<String, String> labels = new LinkedHashMap<>();
 
-    String reason = reason(changes.get(0).before(), labels);
+    String[] values = new String[fields.size()];
+    for (int i = changes.size() - 1; i >= 0; i--) {
+      Change c = changes.get(i);
+      values[c.field()] = c.before(); // a primeira mudança de cada campo é a última a escrever
+    }
     long cursor = changes.get(0).at();
     for (Change c : changes) {
       if (c.at() > cursor) {
-        record(blockedRaw, reasonRaw, cursor, c.at(), reason);
+        record(blockedRaw, reasonRaw, cursor, c.at(), reason(values, labels));
       }
-      reason = reason(c.after(), labels);
+      values[c.field()] = c.after();
       cursor = Math.max(cursor, c.at());
     }
-    record(blockedRaw, reasonRaw, cursor, now.toEpochMilli(), reason);
+    record(blockedRaw, reasonRaw, cursor, now.toEpochMilli(), reason(values, labels));
 
     if (blockedRaw.isEmpty()) {
       return EMPTY;
@@ -136,7 +147,7 @@ final class ImpedimentTimeline {
    * waiting figure it explains: time impeded in the backlog, before any work started, is in
    * neither.
    *
-   * <p>No division among reasons is needed: the field holds one value at a time, so the stretches
+   * <p>No division among reasons is needed: only one reason is in force at a time, so the stretches
    * of different reasons never overlap and their hours add up to the impeded time inside the
    * windows.
    */
@@ -178,19 +189,35 @@ final class ImpedimentTimeline {
 
   // ---- reading the update history ----
 
-  /** One change to the field: its value before and after, as the history recorded them. */
-  private record Change(long at, String before, String after) {}
+  /** One change to a configured field: which field, and its value before and after. */
+  private record Change(long at, int field, String before, String after) {}
 
   private static List<Change> changes(
-      String wiId,
-      JsonNode updates,
-      ImpedimentConvention convention,
-      Instant changed,
-      Instant now) {
+      String wiId, JsonNode updates, List<String> fields, Instant changed, Instant now) {
+    // O reference name chega com a caixa que o processo do ADO deu ao campo; quem configura nem
+    // sempre a acerta, e dois campos reais nunca diferem só por ela.
+    Map<String, Integer> index = new HashMap<>();
+    for (int i = fields.size() - 1; i >= 0; i--) {
+      index.put(fields.get(i).toLowerCase(Locale.ROOT), i);
+    }
     List<Change> out = new ArrayList<>();
     for (JsonNode u : updates.path("value")) {
-      JsonNode field = u.path("fields").path(convention.fieldName());
-      if (field.isMissingNode() || field.isNull()) {
+      List<Change> here = new ArrayList<>();
+      u.path("fields")
+          .fields()
+          .forEachRemaining(
+              e -> {
+                Integer i = index.get(e.getKey().toLowerCase(Locale.ROOT));
+                if (i != null && !e.getValue().isNull()) {
+                  here.add(
+                      new Change(
+                          0L,
+                          i,
+                          e.getValue().path("oldValue").asText(""),
+                          e.getValue().path("newValue").asText("")));
+                }
+              });
+      if (here.isEmpty()) {
         continue;
       }
       Instant at = RevisionDates.of(u, changed, now);
@@ -201,28 +228,27 @@ final class ImpedimentTimeline {
             u.path("revisedDate").asText(""));
         continue;
       }
-      out.add(
-          new Change(
-              at.toEpochMilli(),
-              field.path("oldValue").asText(""),
-              field.path("newValue").asText("")));
+      here.forEach(c -> out.add(new Change(at.toEpochMilli(), c.field(), c.before(), c.after())));
     }
     out.sort(Comparator.comparingLong(Change::at));
     return out;
   }
 
   /**
-   * The reason a field value stands for, or {@code null} when it means "not impeded". The first
-   * spelling seen of each reason is kept as its label.
+   * The reason in force for the fields' current values: the first field of the list that is set, or
+   * {@code null} when none is and the item is not impeded. The first spelling seen of each reason
+   * is kept as its label.
    */
-  private static String reason(String value, Map<String, String> labels) {
-    if (!set(value)) {
-      return null;
+  private static String reason(String[] values, Map<String, String> labels) {
+    for (String value : values) {
+      if (set(value)) {
+        String label = value.strip();
+        String key = normalise(label);
+        labels.putIfAbsent(key, label);
+        return key;
+      }
     }
-    String label = value.strip();
-    String key = normalise(label);
-    labels.putIfAbsent(key, label);
-    return key;
+    return null;
   }
 
   /** Whether the field's value means "impeded" — anything but blank and the board's "None". */

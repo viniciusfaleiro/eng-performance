@@ -15,7 +15,7 @@
       "id": 3,
       "revisedDate": "2026-06-10T12:00:00Z",
       "fields": {
-        "Impediment": { "oldValue": "None", "newValue": "Infra" },
+        "Custom.impediment": { "oldValue": "None", "newValue": "Infra" },
         "System.Tags": { "oldValue": "urgente", "newValue": "urgente; Impedimento:Infra" }
       }
     },
@@ -23,7 +23,7 @@
       "id": 4,
       "revisedDate": "2026-06-10T14:00:00Z",
       "fields": {
-        "Impediment": { "oldValue": "Infra", "newValue": "None" },
+        "Custom.impediment": { "oldValue": "Infra", "newValue": "None" },
         "System.Tags": { "oldValue": "urgente; Impedimento:Infra", "newValue": "urgente" }
       }
     },
