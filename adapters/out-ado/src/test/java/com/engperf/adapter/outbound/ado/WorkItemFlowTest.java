@@ -159,7 +159,8 @@ class WorkItemFlowTest {
 
   // ---- overlay de impedimento ----
 
-  private static final ImpedimentConvention SIGNAL = new ImpedimentConvention("Impediment");
+  private static final ImpedimentConvention SIGNAL =
+      new ImpedimentConvention(ImpedimentConvention.DEFAULT_FIELDS);
 
   /**
    * O caso que motivou a mudança: o item fica na coluna "Active" o tempo todo, mas parte dele está
@@ -339,7 +340,7 @@ class WorkItemFlowTest {
     return json(
         "{\"revisedDate\":\""
             + revisedDate
-            + "\",\"fields\":{\"Impediment\":{\"oldValue\":\""
+            + "\",\"fields\":{\"Custom.impediment\":{\"oldValue\":\""
             + from
             + "\",\"newValue\":\""
             + to

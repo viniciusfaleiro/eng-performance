@@ -2073,15 +2073,16 @@ a:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid var(
       :'<span class="status-dot"><i style="background:var(--muted)"></i>Desligado — a Espera vem só dos estados do board</span>';
     return '<div class="callout">O tempo em que um work item esteve <b>impedido</b> conta como <b>Espera</b>, '+
       'mesmo que ele estivesse numa coluna de trabalho — é o que corrige o Flow Efficiency num board sem coluna de bloqueio. '+
-      'O sinal é o <b>campo</b> de impedimento (um Picklist): o item está impedido enquanto o campo tem valor diferente de vazio e de "None", '+
+      'O sinal são os <b>campos</b> de impedimento (Picklists): o item está impedido enquanto algum deles tem valor diferente de vazio e de "None", '+
       'e o <b>valor</b> escolhido é o <b>motivo</b> — <span class="code">Infra</span> aparece como <b>Infra</b> na quebra da Espera.</div>'+
       '<div style="display:flex;align-items:center;gap:14px;margin:14px 0">'+badge+'</div>'+
       '<div class="form-grid">'+
-        '<label>Campo (reference name)<input id="imp_field" value="'+escHtml(c.fieldName||"")+'" placeholder="Impediment" /></label>'+
+        '<label style="grid-column:1/-1;max-width:520px">Campos (reference names, separados por vírgula)<input id="imp_field" value="'+escHtml(c.fieldName||"")+'" placeholder="Custom.impediment, Custom.Impedimento" /></label>'+
       '</div>'+
-      '<div class="card-note" style="margin:10px 0 14px">O campo é o <b>reference name</b> da API '+
-      '(<span class="code">Impediment</span>, <span class="code">Custom.Impediment</span>) — não o rótulo que o board mostra. '+
-      'Deixar o campo em branco desliga o sinal: nenhum item é lido como impedido e as fases voltam a sair só dos estados. '+
+      '<div class="card-note" style="margin:10px 0 14px">Cada campo é o <b>reference name</b> da API '+
+      '(<span class="code">Custom.impediment</span>, <span class="code">Custom.Impedimento</span>) — não o rótulo que o board mostra; maiúsculas não importam. '+
+      'Use vírgula para listar vários, na <b>ordem de prioridade</b>: com mais de um preenchido ao mesmo tempo, o motivo é o do primeiro da lista, e as horas contam uma vez só. '+
+      'Deixar em branco desliga o sinal: nenhum item é lido como impedido e as fases voltam a sair só dos estados. '+
       'A regra vale para o que for sincronizado a partir de agora; períodos já ingeridos só mudam reprocessando.</div>'+
       '<button class="btn" data-aact="save">Salvar convenção</button>';
   }

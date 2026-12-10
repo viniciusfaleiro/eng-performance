@@ -5,6 +5,7 @@ import com.engperf.application.port.inbound.UserAccountUseCase;
 import com.engperf.domain.account.AccountStatus;
 import com.engperf.domain.account.Role;
 import com.engperf.domain.config.AiStrategy;
+import com.engperf.domain.config.ImpedimentConvention;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -72,11 +73,12 @@ class AdminFixtures implements CommandLineRunner {
   }
 
   /**
-   * The common reference name, so a board that already uses it is read correctly before anyone
-   * opens Admin. It is editable there — the field has to match the <em>reference name</em> of the
-   * board's own Picklist, which no default can know.
+   * The organisation's two impediment fields, in priority order, so its boards are read correctly
+   * before anyone opens Admin. It is editable there — the list has to match the <em>reference
+   * names</em> of the boards' own Picklists. A platform that still holds the previous default is
+   * moved by migration V11, since this seeder only runs with the signal switched off.
    */
   private void seedImpediment() {
-    config.saveImpedimentConvention("Impediment");
+    config.saveImpedimentConvention(ImpedimentConvention.DEFAULT_FIELDS);
   }
 }

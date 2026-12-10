@@ -89,8 +89,26 @@ class ConfigTest {
   }
 
   @Test
+  void impedimentConventionParsesAPriorityListIgnoringSpacesAndEmptyEntries() {
+    ImpedimentConvention c =
+        new ImpedimentConvention(" Custom.impediment , , Custom.Impedimento ,");
+    assertThat(c.fieldNames()).containsExactly("Custom.impediment", "Custom.Impedimento");
+    assertThat(c.fieldName()).isEqualTo("Custom.impediment, Custom.Impedimento");
+    assertThat(c.enabled()).isTrue();
+  }
+
+  @Test
+  void theDefaultCoversBothFieldsOfTheOrganisation() {
+    assertThat(new ImpedimentConvention(ImpedimentConvention.DEFAULT_FIELDS).fieldNames())
+        .containsExactly("Custom.impediment", "Custom.Impedimento");
+  }
+
+  @Test
   void anEmptyImpedimentConventionRecognisesNothing() {
     assertThat(ImpedimentConvention.off().enabled()).isFalse();
+    assertThat(ImpedimentConvention.off().fieldNames()).isEmpty();
     assertThat(new ImpedimentConvention("   ").enabled()).isFalse();
+    assertThat(new ImpedimentConvention(" , ,").enabled()).isFalse();
+    assertThat(new ImpedimentConvention(" , ,").fieldName()).isNull();
   }
 }

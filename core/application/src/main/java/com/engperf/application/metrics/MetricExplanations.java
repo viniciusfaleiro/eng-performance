@@ -227,8 +227,8 @@ final class MetricExplanations {
                       + " é essa participação aplicada ao Cycle Time, para que as três fases somem"
                       + " o card.",
                   "Work items do Azure Boards, pelo tempo em estados de espera e pelo tempo em que"
-                      + " o campo de impedimento do item tinha um valor (diferente de vazio e de"
-                      + " 'None'), conforme o campo configurado em Admin.",
+                      + " algum dos campos de impedimento do item tinha um valor (diferente de vazio e"
+                      + " de 'None'), conforme os campos configurados em Admin.",
                   "Itens concluídos que entraram em algum estado de trabalho — a mesma população do"
                       + " card de Cycle Time. O tempo impedido dentro de uma coluna de trabalho"
                       + " entra aqui e sai do Ativo ou do Review; o que já era espera por estado"
@@ -239,7 +239,7 @@ final class MetricExplanations {
                       + " que tenham acontecido antes dele.",
                   "Um item criado segunda e iniciado quinta tem 3 dias de espera. É a fase que"
                       + " normalmente domina o cycle time e a que menos depende de quem executa."
-                      + "\n\nUm item que ficou 10h em 'Active', 4 delas com o campo de impedimento"
+                      + "\n\nUm item que ficou 10h em 'Active', 4 delas com um campo de impedimento"
                       + " em 'Infra', tem 4h de espera e 6h de ativo — mesmo sem o board ter"
                       + " coluna de bloqueio. Abrir a Espera mostra a quebra por motivo.")),
           Map.entry(

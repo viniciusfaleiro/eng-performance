@@ -78,12 +78,13 @@ final class ViewExplanations {
                   + " Review' dos dias 9 a 10 e concluído dia 10: Ativo 48h, Espera 48h, Review"
                   + " 24h — cycle time de 120h. Os 4 dias entre criação e início não aparecem em"
                   + " nenhuma fase.\n\nMesmo item, mas sem a coluna 'Blocked': ele fica em"
-                  + " 'Active' do dia 5 ao 9 e, dos dias 7 a 9, com o campo de impedimento em"
+                  + " 'Active' do dia 5 ao 9 e, dos dias 7 a 9, com um campo de impedimento em"
                   + " 'Infra'. O resultado é o mesmo — 48h de Espera —, porque o impedimento é"
-                  + " lido onde ele aconteceu.\n\nPara o time usar bem: escolher um valor no"
-                  + " campo de impedimento é o que faz esse tempo aparecer, e o valor escolhido"
+                  + " lido onde ele aconteceu.\n\nPara o time usar bem: escolher um valor num"
+                  + " dos campos de impedimento é o que faz esse tempo aparecer, e o valor escolhido"
                   + " ('Infra', 'Cliente'…) é o que nomeia a fatia quando alguém abre a Espera."
-                  + " Voltar o campo para vazio ou 'None' encerra o impedimento. E o estado chamado"
+                  + " Com mais de um campo preenchido, vale o primeiro da lista configurada em"
+                  + " Admin. Voltar os campos para vazio ou 'None' encerra o impedimento. E o estado chamado"
                   + " 'Homologação' cai em Ativo, não em Review, porque nenhuma das palavras-chave"
                   + " aparece no nome: renomear para 'Em homologação (QA)' passa a classificá-lo"
                   + " como Review."),
@@ -104,19 +105,20 @@ final class ViewExplanations {
           "impediment_reasons",
           new MetricExplanation(
               "De que a Espera do período foi feita: cada motivo de impedimento que o time"
-                  + " escolheu no campo de impedimento, e o que foi fila do board sem nenhum"
+                  + " escolheu nos campos de impedimento, e o que foi fila do board sem nenhum"
                   + " impedimento marcado. Cada fatia vem em horas e em"
                   + " percentual, e as fatias somam exatamente a Espera mostrada no board.",
-              "Work items do Azure Boards: o campo de impedimento (um Picklist) configurado em"
-                  + " Admin, lido do histórico de mudanças do item.",
-              "O motivo é o valor do campo enquanto o item esteve impedido — 'Infra' vira a"
+              "Work items do Azure Boards: os campos de impedimento (Picklists) configurados em"
+                  + " Admin, em ordem de prioridade, lidos do histórico de mudanças do item.",
+              "O motivo é o valor do primeiro campo da lista que estava preenchido enquanto o"
+                  + " item esteve impedido — 'Infra' vira a"
                   + " fatia 'Infra', ignorando maiúsculas e espaços, de modo que o mesmo valor"
                   + " escrito de formas diferentes é um motivo só. Se o valor muda direto de um"
                   + " motivo para outro, o tempo seguinte passa para o novo. 'Fila do board' é o que"
                   + " sobra da Espera, e é calculado por subtração — nunca acumulado em paralelo,"
                   + " para não poder discordar do total.",
               "Impedimento registrado antes do trabalho começar, que fica no backlog e não entra"
-                  + " em fase nenhuma. Tags não contam: só o campo. Períodos ingeridos antes"
+                  + " em fase nenhuma. Tags não contam: só os campos. Períodos ingeridos antes"
                   + " dessa regra ainda mostram os motivos antigos (das tags, e 'Sem motivo') até"
                   + " um backfill completo reprocessá-los.",
               "Cada card da visão diz a que data ou intervalo o item dele pertence; a visão"
