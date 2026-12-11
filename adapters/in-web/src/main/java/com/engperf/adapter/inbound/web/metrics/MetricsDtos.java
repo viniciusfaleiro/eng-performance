@@ -218,7 +218,8 @@ public final class MetricsDtos {
       String occurredAt,
       double measure,
       boolean counted,
-      String excludedReason) {
+      String excludedReason,
+      Map<String, Double> impededHours) {
 
     public static DrilldownItemDto from(MetricDrilldownItem i) {
       return new DrilldownItemDto(
@@ -230,7 +231,8 @@ public final class MetricsDtos {
           i.occurredAt().toString(),
           i.measure(),
           i.counted(),
-          i.excludedReason());
+          i.excludedReason(),
+          i.impededHours());
     }
   }
 }

@@ -110,7 +110,8 @@ class MetricsApiTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].eventId").value("pr:1"))
         .andExpect(jsonPath("$[0].eventType").value("pr"))
-        .andExpect(jsonPath("$[0].counted").value(true));
+        .andExpect(jsonPath("$[0].counted").value(true))
+        .andExpect(jsonPath("$[0].impededHours.infra").value(2.0));
   }
 
   @Test

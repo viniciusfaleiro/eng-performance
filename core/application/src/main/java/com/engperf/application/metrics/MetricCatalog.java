@@ -67,7 +67,7 @@ public final class MetricCatalog {
               Direction.HIGHER_BETTER)
           .withExplanation(MetricExplanations.texts().get("ai_impact"));
 
-  private static final List<MetricDefinition> DEFINITIONS =
+  private static final List<MetricDefinition> DECLARED =
       MetricExplanations.attach(
           List.of(
               // ---- Fluxo / IA samples (no tiers) ----
@@ -300,6 +300,8 @@ public final class MetricCatalog {
                       Direction.LOWER_BETTER)
                   .reading("recovery_hours")
                   .graded(new TierBands(1, 24, 168))));
+
+  private static final List<MetricDefinition> DEFINITIONS = ReportBands.attach(DECLARED);
 
   /**
    * How attribution works — identical for every metric, so the UI says it once per explanation

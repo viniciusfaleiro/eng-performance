@@ -108,7 +108,8 @@ final class MetricsDrilldown {
         e.occurredAt(),
         contribution(def, m, s),
         s.counted(),
-        s.excludedReason());
+        s.excludedReason(),
+        ImpedimentBreakdown.hoursByReason(e));
   }
 
   /**

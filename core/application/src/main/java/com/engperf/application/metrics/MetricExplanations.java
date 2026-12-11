@@ -125,9 +125,9 @@ final class MetricExplanations {
                       + " entregues dentro dele e os que estão parados em fila — item pronto"
                       + " esperando deploy é o estoque mais caro que existe, e contá-lo é metade"
                       + " do motivo de a métrica existir. Um item ainda aberto conta até agora."
-                      + " Contêineres (Epic, e qualquer item com filhas ingeridas) contam por"
-                      + " padrão; o seletor 'Itens' permite ler só as folhas, sem o mesmo trabalho"
-                      + " contado duas vezes.",
+                      + " Os itens que agrupam trabalho (Epic, e qualquer item com filhas ingeridas)"
+                      + " contam por padrão; o seletor 'Itens' permite ler só as Tasks, sem o mesmo"
+                      + " trabalho contado duas vezes.",
                   "Itens que nunca saíram do backlog, itens sem histórico de estado aproveitável,"
                       + " e o tempo em que o item esteve marcado como impedido — trabalho travado"
                       + " não é trabalho em andamento.",

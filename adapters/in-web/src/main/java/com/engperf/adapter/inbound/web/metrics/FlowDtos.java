@@ -53,10 +53,11 @@ public final class FlowDtos {
    * pergunta ("quantos por cento do nosso tempo é espera?") e as horas são o que a torna
    * conferível.
    */
-  public record PhaseDto(String key, String label, double hours, double sharePct) {
+  public record PhaseDto(
+      String key, String label, double hours, double sharePct, double totalHours) {
 
     public static PhaseDto from(PhaseSlice p) {
-      return new PhaseDto(p.key(), p.label(), p.hours(), p.sharePct());
+      return new PhaseDto(p.key(), p.label(), p.hours(), p.sharePct(), p.totalHours());
     }
   }
 

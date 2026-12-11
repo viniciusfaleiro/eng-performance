@@ -2,6 +2,7 @@
 <title>Eng Performance</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/report.css">
 <script>try{var t=localStorage.getItem("ep_theme");document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"dark";}catch(e){document.documentElement.dataset.theme="dark";}</script>
 </head><body>
 
@@ -70,6 +71,7 @@
         <button class="bt" id="periodNow" title="Voltar ao período de calendário atual">Hoje</button>
       </span>
       <button class="bt" id="exportBtn" title="Exportar a visão atual em PDF"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.5v6.5M3.5 5.5 6 8l2.5-2.5M2 10.5h8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>PDF</button>
+      <button class="bt" id="reportBtn" title="Exportar o relatório executivo da seleção atual: um PDF de 3 páginas (Fluxo, DORA e IA)"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.5h5L9.5 3.5v7h-7zM4.5 8.5v-2M6 8.5v-3.5M7.5 8.5v-1" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Relatório executivo</span></button>
       <button class="ic" id="themeBtn" aria-label="Alternar tema claro/escuro" title="Alternar tema"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7 2a5 5 0 0 1 0 10z" fill="currentColor"/></svg></button>
     </header>
     <div class="abas" id="viewSwitch" role="tablist" aria-label="Visão">
@@ -82,11 +84,11 @@
     </div>
     <div class="filtros" id="filters">
       <span class="campo" id="workTypeField">Tipo de trabalho <button class="bt" id="workTypeBtn" aria-haspopup="listbox"><span id="workTypeLabel">Todos</span> <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></span>
-      <span class="campo" id="containerField">Itens<button class="i" data-info="view:container_filter" data-info-label="o filtro de contêiner" aria-label="Como o filtro de contêiner funciona">i</button>
+      <span class="campo" id="containerField">Itens<button class="i" data-info="view:container_filter" data-info-label="o filtro de Features × Tasks" aria-label="Como o filtro de Features × Tasks funciona">i</button>
         <span class="seg p" id="containerSeg" role="group" aria-label="Itens">
           <button data-ctr="all">Todos</button>
-          <button data-ctr="containers">Contêineres</button>
-          <button data-ctr="leaves">Folhas</button>
+          <button data-ctr="containers" title="Itens que agrupam trabalho: Epic, Feature e qualquer item com filhas">Features</button>
+          <button data-ctr="leaves" title="Itens que não agrupam outros: o trabalho em si">Tasks</button>
         </span></span>
       <span class="campo" id="readCtl">Leitura
         <span class="seg p" role="group" aria-label="Leitura do período">
@@ -104,6 +106,7 @@
 <div class="modal" id="modal" role="dialog" aria-modal="true"><div class="modal-card" id="modalBody"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="js/report.js"></script>
 <script>
 (function(){
   "use strict";
@@ -514,7 +517,8 @@
     jget("/api/dashboards/dora?node="+encodeURIComponent(state.node)+"&freq="+encodeURIComponent(state.freq)+periodQ()+wtQ())
       .then(d=>{DORA_CACHE[k]=indexDora(d,days);})
       .catch(()=>{DORA_CACHE[k]={error:true,byNode:{},ranking:[]};})
-      .finally(()=>{DORA_LOADING.delete(k);render();});
+      .finally(()=>{DORA_LOADING.delete(k);render();
+        if(state.openDrawerKey&&M(state.openDrawerKey)&&M(state.openDrawerKey).dora)openDrawer(state.openDrawerKey,state.drawerNode);});
   }
   function indexDora(d,days){
     const byNode={};
@@ -557,6 +561,7 @@
     // As keys das fases vêm junto: é por elas que o segmento clicado sabe qual métrica abrir.
     return {byNode,childType:d.childType,phases:(d.phases||[]).map(p=>p.hours),
       phaseShares:(d.phases||[]).map(p=>p.sharePct),
+      phaseTotals:(d.phases||[]).map(p=>p.totalHours||0),
       phaseKeys:(d.phases||[]).map(p=>p.key),impediments:d.impediments||null,
       children:(d.scatter||[]).map(s=>s.nodeId)};
   }
@@ -564,6 +569,7 @@
   function flowPhases(){const c=flowCache();return (c&&c.phases&&c.phases.length===3)?c.phases:null;}
   function flowPhaseKeys(){const c=flowCache();return (c&&c.phaseKeys&&c.phaseKeys.length===3)?c.phaseKeys:null;}
   function flowPhaseShares(){const c=flowCache();return (c&&c.phaseShares&&c.phaseShares.length===3)?c.phaseShares:null;}
+  function flowPhaseTotals(){const c=flowCache();return (c&&c.phaseTotals&&c.phaseTotals.length===3)?c.phaseTotals:null;}
   function flowImpediments(){const c=flowCache();return c?c.impediments:null;}
   /* IA dashboard wired to the real engine: /api/dashboards/ai gives the node's three cards
      (ai_share, ai_adoption, ai_impact), the AI-adoption ranking of the children, and the
@@ -657,7 +663,8 @@
       dir:(lp.sentiment==="good"?"up":lp.sentiment==="bad"?"down":"flat")};
   }
   function fmt(v,unit){const d=(unit==="%"||unit==="itens"||unit==="PRs"||unit==="arquivos")?0:1;return (+v||0).toLocaleString("pt-BR",{maximumFractionDigits:d});}
-  function tierOf(k,v){switch(k){case"df":return v>=1?"Elite":v>=0.25?"Alto":v>=0.06?"Médio":"Baixo";case"lt":return v<24?"Elite":v<72?"Alto":v<168?"Médio":"Baixo";case"cfr":return v<=5?"Elite":v<=10?"Alto":v<=20?"Médio":"Baixo";case"mttr":return v<1?"Elite":v<24?"Alto":v<72?"Médio":"Baixo";default:return"";}}
+  // A faixa DORA vem sempre do servidor (doraTier): a tela não guarda cortes próprios. Sem faixa
+  // do servidor para o nó, não há selo.
   const TC={"Elite":"tier-elite","Alto":"tier-alto","Médio":"tier-medio","Baixo":"tier-baixo"};
   const phaseSplit=(id,freq,total)=>{const w=[0.35,0.45,0.20].map((base,i)=>base*(0.7+hash(id+"|"+freq+"|ph"+i)*0.6));const sum=w.reduce((a,b)=>a+b,0);return w.map(x=>total*x/sum);};
   const PHASES=[{n:"Espera"},{n:"Ativo"},{n:"Review"}];
@@ -665,13 +672,24 @@
   /* ---------- Personas ---------- */
 
   /* ---------- State ---------- */
+  // Leitura das horas das fases e da Espera: por item (padrão) ou total no período. Vale para os
+  // dois cards e sobrevive a troca de período, nó e aba; o localStorage é conveniência e pode faltar.
+  const HMODE_KEY="engperf.hoursMode";
+  let HOURS_MODE=(()=>{try{return localStorage.getItem(HMODE_KEY)==="total"?"total":"item";}catch(e){return "item";}})();
+  const totalMode=()=>HOURS_MODE==="total";
+  function hoursToggle(){
+    const t=totalMode();
+    const icon='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3H4l4.5 5L4 13h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    return '<span class="hmode"><button type="button" class="hmode-btn'+(t?' on':'')+'" data-hmode aria-pressed="'+t+'" title="'+(t?'Mostrar as horas por item':'Mostrar o total de horas no período')+'" aria-label="'+(t?'Mostrar as horas por item':'Mostrar o total de horas no período')+'">'+icon+'</button><small>'+(t?'total no período':'por item')+'</small></span>';
+  }
   const state={mode:"structure",view:"dashboard",dashTab:"fluxo",node:"all",freq:"Semanal",expanded:new Set(["v:pagamentos"]),trendMetric:"ct",trendAI:false,cmpScope:"times",adminTab:"users",indMetric:"tp",adoStatsNode:"all",workTypes:[],containers:"all",openDrawerKey:null,drawerNode:null,period:null,range:null,rolling:null};
 
   /* ---------- Shared renderers ---------- */
   const f1=(v)=>(Math.round(v*10)/10).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1});
   // Cycle time e lead time de fluxo são lidos em dias — é a unidade em que o time conversa sobre
   // um item parado. As horas seguem ao lado, porque são elas que o motor calcula e a lista confere.
-  const IN_DAYS=new Set(["ct","flt"]);
+  // Cycle Time lê em horas: "0,9 dia" é ruim de ler, e o ciclo típico raramente passa de alguns dias.
+  const IN_DAYS=new Set(["flt"]);
   const fmtM=(v,m)=>IN_DAYS.has(m.key)?f1(v/24)+" d":fmt(v,m.unit)+(m.unit==="%"?"%":" "+m.unit);
   const hoursOf=(v,m)=>IN_DAYS.has(m.key)?'<small>'+fmt(v,"h")+' h</small>':'';
   // A seta segue o sinal do número; a cor segue bom/ruim (s.dir), nunca o sinal.
@@ -795,7 +813,7 @@
         '<div class="v t">'+NO_DATA+'</div><div class="c">nada publicado para este nó</div></div>';
     }
     let tier="";
-    if(m.dora){const t=doraTier(id,m.key)||tierOf(m.key,s.cur);tier=tierBadge(t);}
+    if(m.dora){const t=doraTier(id,m.key);tier=t?tierBadge(t):"";}
     const ser=id===state.node?seriesOf(m):null;
     const val=IN_DAYS.has(m.key)?f1(s.cur/24):fmt(s.cur,m.unit);
     const unit=IN_DAYS.has(m.key)?"dias":m.unit;
@@ -908,7 +926,7 @@
     let h='<div class="tw" style="margin-top:0"><table><thead><tr><th>Time</th>'+cols4.map(c=>'<th>'+c[1]+'</th>').join("")+'</tr></thead><tbody>';
     ids=realIds(ids,M("lt"));
     if(!ids.length)return cardBox("Classificação DORA por time",null,'<div class="vazio">Sem dados para este nível.</div>');
-    ids.forEach(id=>{h+='<tr><td>'+NODES[id].label+'</td>'+cols4.map(c=>{const v=nodeVal(id,M(c[0]));const t=doraTier(id,c[0])||tierOf(c[0],v);return '<td><span class="tier'+(TIER_CLS[t]||"")+'" style="margin-left:0" title="'+fmt(v,M(c[0]).unit)+M(c[0]).unit+'">'+t+'</span></td>';}).join("")+'</tr>';});
+    ids.forEach(id=>{h+='<tr><td>'+NODES[id].label+'</td>'+cols4.map(c=>{const v=nodeVal(id,M(c[0]));const t=doraTier(id,c[0]);return t?'<td><span class="tier'+(TIER_CLS[t]||"")+'" style="margin-left:0" title="'+fmt(v,M(c[0]).unit)+M(c[0]).unit+'">'+t+'</span></td>':'<td class="mut">—</td>';}).join("")+'</tr>';});
     return cardBox("Classificação DORA por time","Faixa de cada linha nas quatro métricas; o valor aparece ao passar o cursor.",h+'</tbody></table></div>');
   }
   function scatterPanel(title,ids,mx,my){
@@ -954,7 +972,7 @@
     h+='<div class="g g11">'+rankPanel("Lead Time por "+et+" (menor é melhor)",ids,M("lt"),"Do menor ao maior lead time para mudança.")+tierPanel(ids)+'</div>';
     const cfr=best(ids,M("cfr"),"max"),mttr=best(ids,M("mttr"),"min"),evo=bestEvo(ids,M("df"));
     const dfIds=realIds(ids,M("df"));
-    const elite=dfIds.filter(id=>(doraTier(id,"df")||tierOf("df",nodeVal(id,M("df"))))==="Elite").length;
+    const elite=dfIds.filter(id=>doraTier(id,"df")==="Elite").length;
     const st=[];
     if(dfIds.length)st.push({label:"Deploys nível Elite",value:elite+"/"+dfIds.length,sub:et+"s classificados Elite"});
     if(cfr)st.push({label:"Maior Change Failure Rate",value:fmt(cfr.v,"%")+"%",sub:cfr.n.label+" · atenção"});
@@ -970,8 +988,8 @@
     const cells=DORA.map(m=>{const s=snap(state.node,m,state.freq);
       if(s.loading)return '<div><div class="mut sm">'+m.label+'</div><div class="nd" style="margin-top:6px">carregando…</div></div>';
       if(s.noData)return '<div><div class="mut sm">'+m.label+'</div><div class="nd" style="margin-top:6px">sem dados</div></div>';
-      const t=doraTier(state.node,m.key)||tierOf(m.key,s.cur);
-      return '<div><div class="mut sm">'+m.label+infoBtn("metric",m.key,m.label)+'</div><div style="font-size:1.75rem;font-weight:300;line-height:1.2;margin-top:2px">'+fmt(s.cur,m.unit)+'<span class="mut" style="font-size:var(--t-14);margin-left:4px">'+m.unit+'</span></div><div class="sm" style="color:var(--tinta-2)">Faixa '+t+' · '+evoTxt(s)+'</div></div>';
+      const t=doraTier(state.node,m.key);
+      return '<div><div class="mut sm">'+m.label+infoBtn("metric",m.key,m.label)+'</div><div style="font-size:1.75rem;font-weight:300;line-height:1.2;margin-top:2px">'+fmt(s.cur,m.unit)+'<span class="mut" style="font-size:var(--t-14);margin-left:4px">'+m.unit+'</span></div><div class="sm" style="color:var(--tinta-2)">'+(t?'Faixa '+t+' · ':'')+evoTxt(s)+'</div></div>';
     }).join("");
     return '<section class="card" style="margin-top:18px"><div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding-right:14px"><h2 style="padding:0">Entrega em produção (DORA)</h2><span class="esp"></span><button class="lnk" data-tabgo="dora" style="font-size:var(--t-13)">Abrir o painel DORA</button></div>'+
       '<div class="g g4" style="margin-top:12px">'+cells+'</div>'+
@@ -986,7 +1004,7 @@
     if(s.loading||s.noData||!ph||!sh||!(s.cur>0))return "";
     const wi=keys?keys.indexOf("waiting_time"):0,pmax=ph.indexOf(Math.max(...ph));
     const top=declaredReasons(flowImpediments()).slice().sort((a,b)=>b.hours-a.hours)[0];
-    let t='No período em leitura, um item levou <b>'+f1(s.cur/24)+' dias</b> ('+fmt(s.cur,"h")+' h) para ser entregue. ';
+    let t='No período em leitura, um item levou <b>'+fmt(s.cur,"h")+' h</b> ('+f1(s.cur/24)+' dias) para ser entregue. ';
     if(wi>=0)t+='<b class="r">'+Math.round(sh[wi])+'% desse tempo foi espera</b>'+(top?', e o maior motivo declarado foi <b>'+escHtml(top.label)+'</b>':'')+'. ';
     t+='O maior gargalo é '+(PHASES[pmax].n==="Espera"?"a":"o")+' <b>'+PHASES[pmax].n+'</b>: '+f1(ph[pmax]/24)+' d ('+fmt(ph[pmax],"h")+' h) do cycle time.';
     const start=(wi>=0&&ph[wi]>0)?'<p class="prox">Por onde começar: <button class="lnk" data-phase="waiting_time">'+(top?'os itens que pararam por '+escHtml(top.label):'os itens por trás da Espera')+'</button>.</p>':'';
@@ -1018,22 +1036,26 @@
   function waitingCard(){
     const imp=flowImpediments(),ph=flowPhases(),keys=flowPhaseKeys();
     const title='De que a espera é feita'+infoBtn("view","impediment_reasons","a quebra da Espera por motivo");
-    if(!imp||!imp.slices||!imp.slices.length)return cardBox(title,null,'<div class="vazio">Nenhuma hora de espera no período para detalhar.</div>');
+    if(!imp||!imp.slices||!imp.slices.length)return cardBox(title+hoursToggle(),null,'<div class="vazio">Nenhuma hora de espera no período para detalhar.</div>');
+    // Total no período: a participação de cada motivo aplicada às horas de espera somadas nos itens
+    // — a fatia antes de ser escalada para o ciclo típico. A participação é a mesma nas duas leituras.
+    const T=totalMode()&&imp.populationHours>0;
+    const hrs=(sl)=>T?sl.share/100*imp.populationHours:sl.hours;
     const wi=keys?keys.indexOf("waiting_time"):0,E=(ph&&wi>=0)?ph[wi]:imp.totalHours;
     const q=imp.slices.find(sl=>sl.key==="queue"),qs=q?q.share:0,is=Math.max(0,100-qs);
-    const sub=f1(E/24)+' dias de espera por item: '+fmt(imp.totalHours,"h")+' h de espera no board'+(imp.populationHours>0?', '+fmt(imp.populationHours,"h")+' h somadas nos '+imp.items+' itens do período':'')+'.';
+    const sub=T?fmt(imp.populationHours,"h")+' h de espera somadas nos '+imp.items+' itens do período ('+fmt(imp.totalHours,"h")+' h por item).':f1(E/24)+' dias de espera por item: '+fmt(imp.totalHours,"h")+' h de espera no board'+(imp.populationHours>0?', '+fmt(imp.populationHours,"h")+' h somadas nos '+imp.items+' itens do período':'')+'.';
     const others=imp.slices.filter(sl=>sl.key!=="queue").slice().sort((a,b)=>b.hours-a.hours);
-    const mxh=Math.max(...others.map(sl=>sl.hours),0)||1;
-    let b='<div class="rosca">'+donutSvg(is/100,"var(--roxo)",f1(E/24)+" d","espera",true)+'<ul><li><b><i style="background:var(--roxo)"></i>Impedido · '+pctLabel(is)+'</b>Alguém marcou o motivo no item</li><li><b><i class="hx"></i>Fila do board · '+pctLabel(qs)+'</b>Parado entre estados, sem motivo</li></ul></div>';
+    const mxh=Math.max(...others.map(hrs),0)||1;
+    let b='<div class="rosca">'+donutSvg(is/100,"var(--roxo)",T?fmt(imp.populationHours,"h")+" h":f1(E/24)+" d",T?"no período":"espera",true)+'<ul><li><b><i style="background:var(--roxo)"></i>Impedido · '+pctLabel(is)+(T?' · '+fmt(imp.populationHours*is/100,"h")+' h':'')+'</b>Alguém marcou o motivo no item</li><li><b><i class="hx"></i>Fila do board · '+pctLabel(qs)+(T&&q?' · '+fmt(hrs(q),"h")+' h':'')+'</b>Parado entre estados, sem motivo</li></ul></div>';
     if(others.length){
-      b+='<div class="cabl c-mot3"><span>Motivo</span><span>Horas de espera</span><span></span></div>';
-      others.slice(0,IMP_MAX_SLICES-1).forEach(sl=>{b+='<div class="lin c-mot3 ab" data-phase="waiting_time" role="button" tabindex="0" aria-label="'+escHtml(sl.label)+': abrir os itens da Espera"><span class="nm">'+escHtml(sl.label)+'</span><span class="tr"><i class="rx" style="width:'+Math.max(4,sl.hours/mxh*100).toFixed(0)+'%"></i></span><span class="vl">'+fmt(sl.hours,"h")+' h · '+pctLabel(sl.share)+'</span></div>';});
+      b+='<div class="cabl c-mot3"><span>Motivo</span><span>'+(T?'Horas impactadas no período':'Horas de espera por item')+'</span><span></span></div>';
+      others.slice(0,IMP_MAX_SLICES-1).forEach(sl=>{b+='<div class="lin c-mot3 ab" data-phase="waiting_time" role="button" tabindex="0" aria-label="'+escHtml(sl.label)+': abrir os itens da Espera"><span class="nm">'+escHtml(sl.label)+'</span><span class="tr"><i class="rx" style="width:'+Math.max(4,hrs(sl)/mxh*100).toFixed(0)+'%"></i></span><span class="vl">'+fmt(hrs(sl),"h")+' h · '+pctLabel(sl.share)+'</span></div>';});
       if(others.length>IMP_MAX_SLICES-1)b+='<p class="nota">Mais '+(others.length-IMP_MAX_SLICES+1)+' motivo(s) menores aparecem somados em "Outros" na gaveta.</p>';
     }
     b+='<p class="rel">'+(imp.itemsWithSignal?'<b>'+imp.itemsWithSignal+' de '+imp.items+'</b> itens do período têm sinal de impedimento. ':'Nenhum dos '+imp.items+' itens do período tem sinal de impedimento — a Espera é toda fila do board, ou o time não marca impedimento. ')+
       '<button class="lnk" data-phase="waiting_time">Ver os itens considerados no cálculo</button></p>'+
       '<p class="nota">Roxo é sempre tempo parado. A hachura cinza é a fila do board: cai quando se puxa menos coisa ao mesmo tempo, não quando um impedimento é resolvido.</p>';
-    return cardBox(title,sub,b);
+    return cardBox(title+hoursToggle(),sub,b);
   }
   // Todas as métricas de Fluxo numa tabela: valor, período anterior, variação e a evolução de 12
   // períodos. Cada linha abre o detalhe com os itens considerados — o mesmo gesto do card.
@@ -1160,6 +1182,7 @@
     const canAI=m.key==="ct";
     let iaC=null;
     if(state.trendAI&&canAI){ensureIA();iaC=IA_CACHE[state.node+"|"+state.freq+"|"+selKey()];}
+    if(m.dora)ensureDora(); // a faixa do tile vem do servidor
     const ai=!!(iaC&&!iaC.error&&iaC.withAi&&iaC.withAi.length&&iaC.withoutAi&&iaC.withoutAi.length);
     const ser=ai?[{name:"com IA",pts:iaC.withAi},{name:"sem IA",pts:iaC.withoutAi}]:[{name:m.label,pts:trendPts(m)}];
     let labels=trendLabels(m);if(labels.length!==ser[0].pts.length)labels=periodLabels(state.freq,ser[0].pts.length);
@@ -1171,7 +1194,7 @@
         tile("Atual",fmtM(s.cur,m),evoTxt(s)+' vs. período anterior')+
         tile("Período anterior",fmtM(s.prev==null?0:s.prev,m),'baseline')+
         tile("Média ("+base.length+"p)",fmtM(avg,m),'tendência')+
-        (m.dora?tile("Benchmark DORA",tierOf(m.key,s.cur),'classe da indústria'):"")+
+        (m.dora?tile("Benchmark DORA",doraTier(state.node,m.key)||"—",'classe da indústria'):"")+
       '</div>';
     h+='<div class="g"><section class="card"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-right:16px"><h2 style="padding:0">'+m.label+' — evolução'+
        infoBtn("view","trend","o gráfico de tendência")+infoBtn("metric",m.key,m.label)+'</h2><span class="esp"></span>'+
@@ -1188,8 +1211,9 @@
      percentual. A Espera é a única que abre — é a que tem de que ser feita (os motivos). */
   function phaseBlock(id,m){
     const PT='Cycle Time — fases (board)'+infoBtn("view","cycle_time_phases","as fases do cycle time");
-    const parts=flowPhases();
-    if(!parts||!(parts.reduce((a,b)=>a+b,0)>0))return cardBox(PT,null,'<div class="vazio">'+(flowCache()?'Sem dado de fases no período.':'carregando…')+'</div>');
+    const perItem=flowPhases(),totals=flowPhaseTotals();
+    const parts=(totalMode()&&totals)?totals:perItem;
+    if(!parts||!(parts.reduce((a,b)=>a+b,0)>0))return cardBox(PT+hoursToggle(),null,'<div class="vazio">'+(flowCache()?'Sem dado de fases no período.':'carregando…')+'</div>');
     const sum=parts.reduce((a,b)=>a+b,0)||1;
     // Só é acionável com dado real atrás — no mock não há o que abrir.
     const keys=flowPhaseKeys();
@@ -1205,7 +1229,8 @@
     let leg="";PHASES.forEach((p,i)=>{leg+='<div class="lin c-rank4'+(openable(i)?' ab" data-phase="waiting_time" role="button" tabindex="0" aria-label="Ver a Espera por motivo de impedimento':'')+'"><span class="nm">'+p.n+'</span><span class="tr"><i class="'+COL[i][2]+'" style="width:'+(parts[i]/mxp*100).toFixed(0)+'%"></i></span><span class="vl">'+fmt(parts[i],"h")+' h · '+pct(i)+'</span><span class="seta">'+(openable(i)?'›':'')+'</span></div>';});
     // A leitura das fases depende de saber como o board é interpretado — sem isso o time não sabe
     // por que um estado caiu em Ativo e não em Review.
-    return cardBox('Cycle Time — fases (board)'+infoBtn("view","cycle_time_phases","as fases do cycle time"),"Período em leitura. A Espera abre a quebra por motivo de impedimento.",bar+leg);
+    const psub=totalMode()?"Total no período: horas de cada fase somadas nos itens do período. A Espera abre a quebra por motivo de impedimento.":"Período em leitura, por item. A Espera abre a quebra por motivo de impedimento.";
+    return cardBox(PT+hoursToggle(),psub,bar+leg);
   }
 
   const XSVG='<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
@@ -1909,6 +1934,16 @@
   function closeModal(){$("modal").classList.remove("open");}
   // Capturing, and stopping propagation: the "i" sits inside a clickable card, and explaining
   // must not also open the drawer — they answer different questions.
+  // Botão de leitura das horas: troca os dois cards juntos. Captura + stopPropagation pelo mesmo
+  // motivo do ícone de explicação — o card em volta tem os próprios handlers.
+  document.addEventListener("click",(ev)=>{
+    const hb=ev.target.closest&&ev.target.closest("[data-hmode]");
+    if(!hb)return;
+    ev.preventDefault();ev.stopPropagation();
+    HOURS_MODE=totalMode()?"item":"total";
+    try{localStorage.setItem(HMODE_KEY,HOURS_MODE);}catch(e){}
+    render();
+  },true);
   document.addEventListener("click",(ev)=>{
     const btn=ev.target.closest&&ev.target.closest("[data-info]");
     if(!btn)return;
@@ -2099,7 +2134,9 @@
     state.drawerNode=node||state.node;
     const m=M(key);const s=trendSnap(m);const labels=trendLabels(m);
     const pts=trendPts(m);
-    const tier=m.dora?tierBadge(tierOf(m.key,s.cur)):'';
+    if(m.dora)ensureDora();
+    const tierName=m.dora?doraTier(drawerNode(),m.key):null;
+    const tier=tierName?tierBadge(tierName):'';
     let h=drawerHead(NODES[state.node].label+' · '+state.freq,m.label);
     const xp=explanationOf("metric",m.key);
     h+='<div class="drawer-body"><p class="sub" style="color:var(--tinta-2);font-size:var(--t-13);margin-top:8px">'+(xp?escHtml(xp.rule)+' '+escHtml(xp.source):"")+
@@ -2108,7 +2145,7 @@
       tile("Atual",fmtM(s.cur,m),IN_DAYS.has(m.key)?fmt(s.cur,"h")+" h":"")+
       tile("Anterior",s.prev==null?"—":fmtM(s.prev,m),IN_DAYS.has(m.key)&&s.prev!=null?fmt(s.prev,"h")+" h":"")+
       tile("Evolução",evoTxt(s),"vs. período anterior")+
-      (tier?tile("Benchmark",'<span class="tier'+(TIER_CLS[tierOf(m.key,s.cur)]||"")+'" style="margin-left:0;font-size:var(--t-14)">'+tierOf(m.key,s.cur)+'</span>',"classe da indústria"):'')+'</div>';
+      (tier?tile("Benchmark",'<span class="tier'+(TIER_CLS[tierName]||"")+'" style="margin-left:0;font-size:var(--t-14)">'+tierName+'</span>',"classe da indústria"):'')+'</div>';
     h+='<h3>Evolução ('+pts.length+' períodos · '+state.freq.toLowerCase()+')</h3>'+
       barChart([{name:m.label,pts:pts}],labels,IN_DAYS.has(m.key)?"h":m.unit,220,{fmt:(v)=>fmtM(v,m)});
     if(m.phases)h+='<div style="margin-top:22px">'+phaseBlock(state.node,m)+'</div>';
@@ -2162,6 +2199,7 @@
       '<button class="ic" id="drawerClose" aria-label="Fechar">'+XSVG+'</button></div>';
     h+='<div class="drawer-body"><p class="card-note" style="font-size:var(--t-13);color:var(--tinta-2);margin-top:8px">'+(xp?escHtml(xp.rule)+' '+escHtml(xp.source):"")+
       ' '+infoBtn("metric","waiting_time","Espera")+'</p>';
+    DRAWER_REASON=null;DRAWER_ITEMS=null;
     h+=impedimentBlock(imp);
     h+='<h3>Itens considerados no cálculo</h3>'+
       '<div id="drawerItems"><div class="card-note">Carregando…</div></div></div>';
@@ -2193,7 +2231,9 @@
     out+='<div class="rosca" style="margin-top:14px">'+donutSvg(is/100,"var(--roxo)",pctLabel(is),"impedido",true)+
       '<ul><li><b><i style="background:var(--roxo)"></i>Impedido · '+pctLabel(is)+'</b>Alguém marcou o motivo no item</li><li><b><i class="hx"></i>Fila do board · '+pctLabel(qs)+'</b>Parado entre estados, sem motivo</li></ul></div>';
     out+='<div class="cabl c-mot3"><span>Motivo</span><span>Horas de espera</span><span></span></div>';
-    shown.forEach(sl=>{out+='<div class="lin c-mot3" style="cursor:default"><span class="nm">'+escHtml(sl.label)+'</span><span class="tr"><i class="'+(sl.key==="queue"?"hx":sl.key==="?"||sl.key==="outros"?"nt":"rx")+'" style="width:'+
+    // Cada motivo filtra os itens considerados no cálculo; "Outros" filtra pelos motivos somados nele.
+    REASON_GROUPS={outros:slices.slice(IMP_MAX_SLICES-1).map(sl=>sl.key)};
+    shown.forEach(sl=>{out+='<div class="lin c-mot3 ab" data-reason="'+escHtml(sl.key)+'" role="button" tabindex="0" aria-pressed="false" aria-label="'+escHtml(sl.label)+': filtrar os itens considerados no cálculo"><span class="nm">'+escHtml(sl.label)+'</span><span class="tr"><i class="'+(sl.key==="queue"?"hx":sl.key==="?"||sl.key==="outros"?"nt":"rx")+'" style="width:'+
       Math.max(4,sl.hours/maxH*100).toFixed(0)+'%"></i></span><span class="vl">'+fmt(sl.hours,"h")+' h · '+pctLabel(sl.share)+'</span></div>';});
     // Cobertura do sinal, no mesmo lugar onde o número é lido: um time que não marca impedimento
     // produz a mesma quebra de um time que nunca travou, e só uma dessas leituras é boa notícia.
@@ -2203,11 +2243,52 @@
         'a Espera é toda fila do board, ou o time não marca impedimento.')+'</p>';
     return out;
   }
+  // Filtro por motivo no drawer da Espera: os itens que tiveram horas naquele motivo; "queue" são os
+  // que tiveram espera além das horas impedidas (a fila do board é o que sobra da Espera).
+  let DRAWER_REASON=null,REASON_GROUPS={},DRAWER_ITEMS=null,DRAWER_UNIT="h";
+  const impSum=(it)=>Object.values(it.impededHours||{}).reduce((a,b)=>a+b,0);
+  function reasonMatch(it,key){
+    if(key==="queue")return (it.measure||0)-impSum(it)>0.01;
+    const keys=REASON_GROUPS[key]||[key];
+    return keys.some(k=>((it.impededHours||{})[k]||0)>0);
+  }
+  function renderDrawerItems(){
+    const box=$("drawerItems");if(!box||!DRAWER_ITEMS)return;
+    document.querySelectorAll("[data-reason]").forEach(el=>{const on=el.dataset.reason===DRAWER_REASON;el.classList.toggle("sel",on);el.setAttribute("aria-pressed",on);});
+    const items=DRAWER_REASON?DRAWER_ITEMS.filter(it=>reasonMatch(it,DRAWER_REASON)):DRAWER_ITEMS;
+    const row=DRAWER_REASON?document.querySelector('[data-reason="'+CSS.escape(DRAWER_REASON)+'"] .nm'):null;
+    const chip=DRAWER_REASON?'<p class="filtro-motivo">'+items.length+' de '+DRAWER_ITEMS.length+' itens com <b>'+escHtml(row?row.textContent:DRAWER_REASON)+'</b> <button class="lnk" data-reason-clear>Limpar filtro</button></p>':'';
+    if(!items.length){box.innerHTML=chip+'<div class="card-note">'+(DRAWER_REASON?'Nenhum item com esse motivo no período.':'Nenhum item no período atual.')+'</div>';return;}
+    const unit=DRAWER_UNIT;
+    box.innerHTML=chip+pagedList("drawerItemsPaged",items.map(it=>{
+      const excluded=!it.counted;
+      const tag=excluded?' <span class="badge unmapped">não contou'+(it.excludedReason?" · "+escHtml(it.excludedReason):"")+'</span>':"";
+      const rh=DRAWER_REASON&&DRAWER_REASON!=="queue"?(REASON_GROUPS[DRAWER_REASON]||[DRAWER_REASON]).reduce((a,k)=>a+(((it.impededHours||{})[k])||0),0):0;
+      const meta='<span>'+escHtml(it.entity||"")+'</span><span>'+new Date(it.occurredAt).toLocaleDateString("pt-BR")+'</span><span>'+fmt(it.measure,unit)+' '+unit+(rh>0?' · '+fmt(rh,"h")+' h no motivo':'')+'</span>'+tag;
+      const body='<div class="act-main" style="'+(excluded?"opacity:.55":"")+'"><div class="act-title">'+escHtml(it.label)+'</div><div class="act-meta">'+meta+'</div></div>';
+      return it.url
+        ?'<a class="act-item" href="'+escHtml(it.url)+'" target="_blank" rel="noopener">'+body+'<span class="act-ext">↗</span></a>'
+        :'<div class="act-item">'+body+'</div>';
+    }));
+  }
+  function toggleReason(key){DRAWER_REASON=(DRAWER_REASON===key)?null:key;renderDrawerItems();}
+  document.addEventListener("click",(ev)=>{
+    const clr=ev.target.closest&&ev.target.closest("[data-reason-clear]");
+    if(clr){ev.preventDefault();DRAWER_REASON=null;renderDrawerItems();return;}
+    const r=ev.target.closest&&ev.target.closest("[data-reason]");
+    if(r){ev.preventDefault();toggleReason(r.dataset.reason);}
+  });
+  document.addEventListener("keydown",(ev)=>{
+    if(ev.key!=="Enter"&&ev.key!==" ")return;
+    const r=ev.target.closest&&ev.target.closest("[data-reason]");
+    if(r){ev.preventDefault();toggleReason(r.dataset.reason);}
+  });
   function loadDrawerItems(mk,unit){
     const box=$("drawerItems");if(!box)return;
     jget("/api/metrics/"+mk+"/items?node="+encodeURIComponent(drawerNode())+"&freq="+encodeURIComponent(state.freq)+periodQ()+wtQ())
       .then(items=>{
         const box2=$("drawerItems");if(!box2)return; // drawer may have been closed/reopened meanwhile
+        if(mk==="waiting_time"){DRAWER_ITEMS=items;DRAWER_UNIT=unit;renderDrawerItems();return;}
         if(!items.length){box2.innerHTML='<div class="card-note">Nenhum item no período atual.</div>';return;}
         box2.innerHTML=pagedList("drawerItemsPaged",items.map(it=>{
           const excluded=!it.counted;
@@ -2432,6 +2513,52 @@
   // Os gráficos leem as cores dos tokens na hora de desenhar; trocar o tema os redesenha.
   $("themeBtn").addEventListener("click",()=>{const cur=document.documentElement.getAttribute("data-theme");const dark=cur?cur==="dark":matchMedia("(prefers-color-scheme: dark)").matches;const next=dark?"light":"dark";document.documentElement.setAttribute("data-theme",next);try{localStorage.setItem("ep_theme",next);}catch(e){}drawCharts();});
   $("exportBtn").addEventListener("click",()=>window.print());
+  /* ---------- Relatório executivo ----------
+     js/report.js desenha as 3 páginas; aqui só se junta a seleção atual (nó, período, frequência,
+     filtros) e os dados dela. Faixas e classificação vêm de /api/reports/executive — a tela não
+     guarda limiar. As séries pedidas são as das métricas que o próprio relatório devolveu. */
+  function execReportData(){
+    const node=state.node,n=NODES[node];
+    const base="node="+encodeURIComponent(node)+"&freq="+encodeURIComponent(state.freq)+periodQ();
+    const sel=base+wtQ();
+    const admin=!!(CURRENT_USER&&CURRENT_USER.admin);
+    const series=(key,q)=>jget("/api/metrics/"+key+"/series?"+q)
+      .then(d=>({labels:d.points.map(p=>p.bucket),pts:d.points.map(p=>p.value)}))
+      .catch(()=>({labels:[],pts:[]}));
+    return jget("/api/reports/executive?"+sel).then(report=>{
+      // DORA não filtra por tipo de trabalho nem por itens: as séries dela seguem a mesma regra.
+      const wanted=[];
+      report.pages.forEach(pg=>pg.metrics.forEach(m=>{if(m.key!=="ai_impact")wanted.push([m.key,pg.key==="dora"?base:sel]);}));
+      return Promise.all([
+        jget("/api/dashboards/flow?"+sel).catch(()=>null),
+        jget("/api/dashboards/ai?"+sel).catch(()=>null),
+        // Cobertura: só quem já a vê hoje (admin) — o endpoint é o do Admin, sem regra nova.
+        admin?jget("/api/admin/ado/stats?node="+encodeURIComponent(node)).catch(()=>null):Promise.resolve(null),
+        Promise.all(wanted.map(w=>series(w[0],w[1])))
+      ]).then(([flow,ai,stats,sers])=>{
+        const byKey={};wanted.forEach((w,i)=>{byKey[w[0]]=sers[i];});
+        const t=stats&&stats.totals;
+        return {node:{label:n.label,path:n.level==="Time"?n.vertical:""},
+          freq:state.freq,periodText:periodText(),range:!!state.range,
+          workTypes:state.workTypes.map(w=>WT_LABEL[w]||w),containers:state.containers,
+          coverage:(t&&t.total)?{pct:t.attributed*100/t.total}:null,
+          generated:new Date().toLocaleDateString("pt-BR"),report,series:byKey,flow,ai};
+      });
+    });
+  }
+  function exportExecutiveReport(){
+    const btn=$("reportBtn"),n=NODES[state.node];
+    if(!n)return;
+    // O relatório é de time, vertical ou organização: não existe versão por pessoa.
+    if(n.level==="Pessoa"){toast("O relatório executivo é do time, da vertical ou da visão geral: selecione um deles.");return;}
+    if(btn.disabled)return;
+    const lbl=btn.querySelector("span"),was=lbl.textContent;
+    btn.disabled=true;lbl.textContent="Gerando…";
+    execReportData().then(d=>window.EPReport.print(d))
+      .catch(e=>toast((e&&e.message==="HTTP 403")?"Você não tem acesso ao relatório deste nó.":"Não foi possível gerar o relatório. Tente de novo."))
+      .finally(()=>{btn.disabled=false;lbl.textContent=was;});
+  }
+  $("reportBtn").addEventListener("click",exportExecutiveReport);
   let resizeTimer;
   window.addEventListener("resize",()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(drawCharts,120);});
   window.addEventListener("beforeprint",drawCharts);

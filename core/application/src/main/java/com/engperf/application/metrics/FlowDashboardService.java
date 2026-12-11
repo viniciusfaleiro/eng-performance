@@ -97,9 +97,10 @@ public final class FlowDashboardService implements FlowDashboardUseCase {
     double total = hours.values().stream().mapToDouble(Double::doubleValue).sum();
     List<PhaseSlice> phases = new ArrayList<>();
     for (MetricDefinition def : catalog.phases()) {
-      double share = total <= 0 ? 0.0 : hours.getOrDefault(def.key(), 0.0) / total;
+      double sum = hours.getOrDefault(def.key(), 0.0);
+      double share = total <= 0 ? 0.0 : sum / total;
       double value = cycle == null ? 0.0 : cycle.current().value() * share;
-      phases.add(new PhaseSlice(def.key(), def.label(), value, share * 100.0));
+      phases.add(new PhaseSlice(def.key(), def.label(), value, share * 100.0, sum));
     }
     return phases;
   }

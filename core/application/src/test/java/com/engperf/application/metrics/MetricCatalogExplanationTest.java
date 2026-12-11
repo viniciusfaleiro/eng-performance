@@ -102,8 +102,9 @@ class MetricCatalogExplanationTest {
         .as("fila de entrega conta, e é metade do motivo da métrica existir")
         .containsIgnoringCase("fila");
     assertThat(wip.included())
-        .as("contêiner conta por padrão, e dá para ler só as folhas")
-        .containsIgnoringCase("ntêiner");
+        .as("item que agrupa trabalho conta por padrão, e dá para ler só as Tasks")
+        .containsIgnoringCase("agrupam trabalho")
+        .contains("Tasks");
   }
 
   /**

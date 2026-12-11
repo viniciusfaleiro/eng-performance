@@ -94,7 +94,7 @@ public record MetricDefinition(
         occupation);
   }
 
-  /** The same definition, classified into benchmark tiers — the DORA metrics only. */
+  /** The same definition, classified into tiers: the DORA benchmark, or the product's own bands. */
   public MetricDefinition graded(TierBands tiers) {
     return new MetricDefinition(
         key,

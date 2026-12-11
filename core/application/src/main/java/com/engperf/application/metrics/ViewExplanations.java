@@ -47,7 +47,13 @@ final class ViewExplanations {
                   + " ele esteve no board, momento a momento — e, por cima disso, o tempo em que o"
                   + " item estava marcado como impedido conta como Espera, mesmo que ele estivesse"
                   + " numa coluna de trabalho. Cada fase é mostrada em horas e em percentual, e as"
-                  + " três somam exatamente o Cycle Time do card ao lado.",
+                  + " três somam exatamente o Cycle Time do card ao lado. O botão do card troca a"
+                  + " leitura das horas: 'por item' (o padrão) é a participação da fase aplicada"
+                  + " ao Cycle Time, comparável entre períodos e times; 'total no período' é a"
+                  + " soma das horas daquela fase em todos os itens do período, que mostra o"
+                  + " tamanho do tema para priorizar. O total cresce com o número de itens"
+                  + " entregues, então não é sinal de piora por si só. O percentual é o mesmo"
+                  + " nas duas leituras.",
               "O histórico de mudanças de estado do work item no Azure Boards — cada transição abre"
                   + " uma fatia e fecha a anterior. Entram os itens concluídos no período que"
                   + " passaram por algum estado de trabalho: exatamente a população do card de"
@@ -107,7 +113,12 @@ final class ViewExplanations {
               "De que a Espera do período foi feita: cada motivo de impedimento que o time"
                   + " escolheu nos campos de impedimento, e o que foi fila do board sem nenhum"
                   + " impedimento marcado. Cada fatia vem em horas e em"
-                  + " percentual, e as fatias somam exatamente a Espera mostrada no board.",
+                  + " percentual, e as fatias somam exatamente a Espera mostrada no board. O botão"
+                  + " do card troca a leitura das horas: 'por item' (o padrão) é a fatia da Espera"
+                  + " de um item típico; 'total no período' é a participação do motivo aplicada às"
+                  + " horas de espera somadas em todos os itens do período — quanto tempo aquele"
+                  + " motivo travou o time, para priorizar. O total cresce com o número de itens"
+                  + " entregues, então não é sinal de piora por si só.",
               "Work items do Azure Boards: os campos de impedimento (Picklists) configurados em"
                   + " Admin, em ordem de prioridade, lidos do histórico de mudanças do item.",
               "O motivo é o valor do primeiro campo da lista que estava preenchido enquanto o"
@@ -132,11 +143,13 @@ final class ViewExplanations {
                   + " marque impedimento, e aí o número bonito não significa nada."),
           "container_filter",
           new MetricExplanation(
-              "Qual lado da linha contêiner × folha está sendo lido: tudo, só os itens que agrupam"
-                  + " trabalho, ou só o trabalho em si.",
+              "Qual lado está sendo lido: tudo, só as Features (os itens que agrupam trabalho)"
+                  + " ou só as Tasks (o trabalho em si).",
               "Os work items ingeridos e a relação de pai que cada um registra.",
-              "Contêiner é quem tem filhas ingeridas — uma User Story que agrupa Tasks conta como"
-                  + " contêiner tanto quanto um Epic. O Epic é a única exceção decidida por tipo:"
+              "No seletor, 'Features' são os itens que agrupam trabalho e 'Tasks' são os que não"
+                  + " agrupam, seja qual for o tipo no Azure Boards. Agrupa quem tem filhas"
+                  + " ingeridas — uma User Story que agrupa Tasks conta como Feature aqui tanto"
+                  + " quanto um Epic. O Epic é a única exceção decidida por tipo:"
                   + " ele é artefato de planejamento mesmo sem nenhuma filha. A classificação é"
                   + " feita sobre todo o corpus, não sobre o período, para que um item não mude de"
                   + " lado quando o leitor muda a janela.",
@@ -146,8 +159,8 @@ final class ViewExplanations {
               "Cada card da visão diz a que data ou intervalo o item dele pertence; a visão"
                   + " não tem recorte próprio de tempo além do período selecionado.",
               "Um Epic aberto há três meses conta junto com as seis User Stories e as vinte Tasks"
-                  + " dele: o mesmo trabalho entra duas e três vezes. 'Só folhas' responde 'quanto"
-                  + " trabalho está aberto?'; 'Só contêineres' responde 'quantas frentes estão"
+                  + " dele: o mesmo trabalho entra duas e três vezes. 'Tasks' responde 'quanto"
+                  + " trabalho está aberto?'; 'Features' responde 'quantas frentes estão"
                   + " correndo?'. São perguntas diferentes, e por isso o seletor existe em vez de"
                   + " o sistema escolher uma."),
           "coverage",
