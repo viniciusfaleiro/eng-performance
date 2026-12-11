@@ -468,3 +468,19 @@ table.tbl td,table.tbl th{padding-right:14px;}
   .conteudo{padding:0!important;max-width:none!important;}
   .card,.panel,table,tr,.lin{break-inside:avoid;page-break-inside:avoid;}
 }
+
+/* Leitura das horas das fases e da Espera: por item × total no período. */
+.hmode{display:inline-flex;align-items:center;gap:6px;margin-left:10px;vertical-align:middle;font-weight:400}
+.hmode small{font-size:12px;color:var(--tinta-3);white-space:nowrap}
+.hmode-btn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:999px;border:1px solid var(--linha-forte);background:transparent;color:var(--tinta-2);cursor:pointer;padding:0}
+.hmode-btn:hover{color:var(--tinta);border-color:var(--tinta-3)}
+.hmode-btn.on{background:var(--verde);border-color:var(--verde);color:var(--sobre-verde)}
+.hmode-btn:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+
+/* Drawer da Espera: o motivo selecionado filtra os itens considerados no cálculo. */
+.lin[data-reason]{cursor:pointer;border-radius:10px}
+.lin[data-reason]:hover{background:var(--card-meio, rgba(255,255,255,.03))}
+.lin[data-reason].sel{background:var(--roxo-fraco);box-shadow:inset 0 0 0 1px var(--roxo)}
+.lin[data-reason]:focus-visible{outline:2px solid var(--roxo);outline-offset:2px}
+.filtro-motivo{font-size:13px;color:var(--tinta-2);margin:6px 0 10px}
+.filtro-motivo .lnk{margin-left:8px}

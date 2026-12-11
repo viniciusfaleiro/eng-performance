@@ -41,6 +41,23 @@ final class ImpedimentBreakdown {
 
   private ImpedimentBreakdown() {}
 
+  /**
+   * One item's impeded hours by reason, read from the same detail keys the breakdown sums — so the
+   * items a reason lists in the drawer are exactly the ones its slice was made of.
+   */
+  static Map<String, Double> hoursByReason(RawEvent event) {
+    Map<String, Double> out = new LinkedHashMap<>();
+    for (Map.Entry<String, String> e : event.detail().entrySet()) {
+      if (e.getKey().startsWith(HOURS)) {
+        double h = parse(e.getValue());
+        if (h > 0) {
+          out.merge(e.getKey().substring(HOURS.length()), h, Double::sum);
+        }
+      }
+    }
+    return out;
+  }
+
   static ImpedimentReasons of(
       StructureIndex index,
       List<RawEvent> events,

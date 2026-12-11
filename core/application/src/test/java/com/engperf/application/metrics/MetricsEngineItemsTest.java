@@ -91,6 +91,41 @@ class MetricsEngineItemsTest {
     assertThat(items).extracting(MetricDrilldownItem::measure).containsExactly(1.0, 1.0);
   }
 
+  /**
+   * A gaveta da Espera filtra os itens por motivo: cada item diz quantas horas ficou em cada um.
+   */
+  @Test
+  void eachItemCarriesItsImpededHoursByReason() {
+    RawEvent blocked =
+        event(
+            "wi:1",
+            "id-ana",
+            Map.of(
+                "impeded:infra", "6.0", "impeded_label:infra", "Infra", "impeded:parceiro", "2"));
+    RawEvent free = event("wi:2", "id-bruno", Map.of());
+    List<MetricDrilldownItem> items =
+        MetricsDrilldown.items(
+            index(),
+            List.of(blocked, free),
+            def(MetricDefinition.VALUE, Aggregation.SUM),
+            "all",
+            Period.of(Frequency.MONTHLY, BUCKET_START),
+            READ_NOW,
+            e -> true);
+
+    assertThat(items)
+        .filteredOn(it -> it.eventId().equals("wi:1"))
+        .singleElement()
+        .satisfies(
+            it ->
+                assertThat(it.impededHours())
+                    .containsOnly(Map.entry("infra", 6.0), Map.entry("parceiro", 2.0)));
+    assertThat(items)
+        .filteredOn(it -> it.eventId().equals("wi:2"))
+        .singleElement()
+        .satisfies(it -> assertThat(it.impededHours()).isEmpty());
+  }
+
   @Test
   void medianExcludesItemsWithoutTheMeasure() {
     RawEvent withMeasure = event("wi:1", "id-ana", Map.of("hours", "3"));

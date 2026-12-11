@@ -131,6 +131,7 @@ final class FakeMetrics implements MetricsQueryUseCase {
             Instant.parse("2026-06-10T10:00:00Z"),
             1.0,
             true,
-            null));
+            null,
+            java.util.Map.of("infra", 2.0)));
   }
 }

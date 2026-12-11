@@ -84,6 +84,7 @@ class FlowDashboardApiTest {
         .andExpect(jsonPath("$.childType").value("vertical"))
         .andExpect(jsonPath("$.cards[0].key").value("cycle_time"))
         .andExpect(jsonPath("$.phases[0].key").value("coding_time"))
+        .andExpect(jsonPath("$.phases[0].totalHours").value(120.0))
         .andExpect(jsonPath("$.scatter[0].nodeId").value("v:pag"));
   }
 
@@ -159,8 +160,8 @@ class FlowDashboardApiTest {
               CYCLE, v, new Coverage(9, 10), !workTypes.isEmpty(), workTypes.isEmpty() ? 0 : 3);
       List<PhaseSlice> phases =
           List.of(
-              new PhaseSlice("coding_time", "Coding", 5, 50.0),
-              new PhaseSlice("pickup_time", "PR Pickup", 1, 50.0));
+              new PhaseSlice("coding_time", "Coding", 5, 50.0, 120.0),
+              new PhaseSlice("pickup_time", "PR Pickup", 1, 50.0, 120.0));
       List<ScatterPoint> scatter =
           List.of(
               new ScatterPoint("v:pag", "Pagamentos", 12, 9),

@@ -98,6 +98,13 @@ class FlowDashboardServiceTest {
     assertThat(phases.get("waiting_time")).isEqualTo(2.0);
     assertThat(phases.get("active_time")).isEqualTo(5.0); // median(4,6)
     assertThat(phases.get("review_time")).isEqualTo(2.0);
+
+    // A outra leitura das mesmas fatias: as horas somadas sobre os itens do período.
+    var totals = new java.util.HashMap<String, Double>();
+    dash.phases().forEach(p -> totals.put(p.key(), p.totalHours()));
+    assertThat(totals.get("waiting_time")).isEqualTo(4.0); // 2 + 2
+    assertThat(totals.get("active_time")).isEqualTo(10.0); // 4 + 6
+    assertThat(totals.get("review_time")).isEqualTo(4.0); // 2 + 2
   }
 
   @Test
