@@ -46,7 +46,7 @@ public final class DoraDashboardService implements DoraDashboardUseCase {
     int periodDays = periodDays(period);
     List<DoraCard> cards = cardsFor(nodeId, period, periodDays);
 
-    List<Child> children = children(nodeId);
+    List<Child> children = children(nodeId, period);
     String childType = childType(nodeId);
     List<RankingRow> ranking = new ArrayList<>();
     for (Child c : children) {
@@ -93,13 +93,16 @@ public final class DoraDashboardService implements DoraDashboardUseCase {
         .orElse(0.0);
   }
 
-  private List<Child> children(String nodeId) {
+  private List<Child> children(String nodeId, Period period) {
     if (nodeId == null || nodeId.equals("all")) {
-      return structure.findVerticals().stream().map(v -> new Child(v.id(), v.name())).toList();
+      return structure.findVerticals().stream()
+          .filter(v -> v.existedFrom(period.start()))
+          .map(v -> new Child(v.id(), v.name()))
+          .toList();
     }
     if (nodeId.startsWith("v:")) {
       return structure.findTeams().stream()
-          .filter(t -> t.verticalId().equals(nodeId))
+          .filter(t -> t.verticalId().equals(nodeId) && t.existedFrom(period.start()))
           .map(t -> new Child(t.id(), t.name()))
           .toList();
     }

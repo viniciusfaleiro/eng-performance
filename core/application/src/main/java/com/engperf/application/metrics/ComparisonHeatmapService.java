@@ -68,7 +68,7 @@ public final class ComparisonHeatmapService implements ComparisonHeatmapUseCase 
             .toList();
 
     List<HeatmapRow> rows = new ArrayList<>();
-    for (Row child : childRows(nodeId, scope)) {
+    for (Row child : childRows(nodeId, scope, period)) {
       Map<String, MetricCard> cards = cardsByKey(child.id(), period, workTypes, containers);
       List<Double> values = new ArrayList<>();
       for (MetricDefinition def : columns) {
@@ -103,18 +103,22 @@ public final class ComparisonHeatmapService implements ComparisonHeatmapUseCase 
     return byKey;
   }
 
-  private List<Row> childRows(String nodeId, String scope) {
+  private List<Row> childRows(String nodeId, String scope, Period period) {
     if (nodeId == null || nodeId.equals("all")) {
       if ("verticais".equalsIgnoreCase(scope)) {
         return structure.findVerticals().stream()
+            .filter(v -> v.existedFrom(period.start()))
             .map(v -> new Row(v.id(), v.name(), "Vertical"))
             .toList();
       }
-      return structure.findTeams().stream().map(t -> new Row(t.id(), t.name(), "Time")).toList();
+      return structure.findTeams().stream()
+          .filter(t -> t.existedFrom(period.start()))
+          .map(t -> new Row(t.id(), t.name(), "Time"))
+          .toList();
     }
     if (nodeId.startsWith("v:")) {
       return structure.findTeams().stream()
-          .filter(t -> nodeId.equals(t.verticalId()))
+          .filter(t -> nodeId.equals(t.verticalId()) && t.existedFrom(period.start()))
           .map(t -> new Row(t.id(), t.name(), "Time"))
           .toList();
     }

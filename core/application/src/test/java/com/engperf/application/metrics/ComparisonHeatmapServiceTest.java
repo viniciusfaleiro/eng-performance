@@ -96,6 +96,35 @@ class ComparisonHeatmapServiceTest {
   }
 
   /**
+   * An archived team stays in the periods in which it existed and leaves the ones that start after
+   * its archive date — in the heatmap and in the dashboards' child lists alike.
+   */
+  @Test
+  void anArchivedTeamIsListedOnlyInPeriodsThatStartUpToItsArchiveDate() {
+    baseStructure();
+    structure.teams.set(1, structure.teams.get(1).archive(LocalDate.of(2026, 5, 20)));
+    structure.verticals.set(1, structure.verticals.get(1).archive(LocalDate.of(2026, 5, 20)));
+    events.add(pr("id-ana"));
+
+    Period may = Period.of(Frequency.MONTHLY, LocalDate.of(2026, 5, 10));
+    Period june = Period.of(Frequency.MONTHLY, LocalDate.of(2026, 6, 10));
+
+    assertThat(heatmap.heatmap("all", may, "times").rows())
+        .extracting(HeatmapRow::nodeId)
+        .containsExactly("t:checkout", "t:core");
+    assertThat(heatmap.heatmap("all", june, "times").rows())
+        .extracting(HeatmapRow::nodeId)
+        .containsExactly("t:checkout");
+    assertThat(heatmap.heatmap("all", june, "verticais").rows())
+        .extracting(HeatmapRow::nodeId)
+        .containsExactly("v:pag");
+    assertThat(heatmap.heatmap("v:plat", may, "times").rows())
+        .extracting(HeatmapRow::nodeId)
+        .containsExactly("t:core");
+    assertThat(heatmap.heatmap("v:plat", june, "times").rows()).isEmpty();
+  }
+
+  /**
    * Product decision, not an accident of ordering: ranking teams publicly by commit volume is a
    * gameable proxy, so the volume metrics live in their own catalog list and never become columns.
    */

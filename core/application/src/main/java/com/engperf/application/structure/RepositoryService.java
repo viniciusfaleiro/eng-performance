@@ -2,7 +2,9 @@ package com.engperf.application.structure;
 
 import com.engperf.application.port.inbound.RepositoryUseCase;
 import com.engperf.application.port.outbound.StructureRepositoryPort;
+import com.engperf.domain.common.ConflictException;
 import com.engperf.domain.structure.Repository;
+import com.engperf.domain.structure.Team;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Objects;
@@ -36,7 +38,9 @@ public final class RepositoryService implements RepositoryUseCase {
             .findRepository(repositoryKey)
             .orElseThrow(
                 () -> new NoSuchElementException("repository not found: " + repositoryKey));
-    requireTeamExists(teamId);
+    if (!Objects.equals(blankToNull(teamId), repo.teamId())) {
+      requireTeamExists(teamId);
+    }
     return repository.saveRepository(repo.assignTo(blankToNull(teamId)));
   }
 
@@ -47,9 +51,13 @@ public final class RepositoryService implements RepositoryUseCase {
 
   private void requireTeamExists(String teamId) {
     if (teamId != null && !teamId.isBlank()) {
-      repository
-          .findTeam(teamId)
-          .orElseThrow(() -> new IllegalArgumentException("team not found: " + teamId));
+      Team team =
+          repository
+              .findTeam(teamId)
+              .orElseThrow(() -> new IllegalArgumentException("team not found: " + teamId));
+      if (team.isArchived()) {
+        throw new ConflictException("team is archived: " + team.name());
+      }
     }
   }
 

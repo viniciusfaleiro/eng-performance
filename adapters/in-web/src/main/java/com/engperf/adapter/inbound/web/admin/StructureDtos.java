@@ -16,8 +16,6 @@ final class StructureDtos {
 
   record CreatePersonRequest(String name, String email, String teamId, LocalDate effectiveDate) {}
 
-  record TeamChangeRequest(String teamId, LocalDate effectiveDate) {}
-
   record ManagerRequest(String managerId) {}
 
   record AssignIdentityRequest(String identity, String personId) {}
@@ -28,7 +26,12 @@ final class StructureDtos {
       String key, String organization, String project, String teamId, String productionStage) {}
 
   record PersonResponse(
-      String id, String name, String email, String teamId, List<TeamMembership> memberships) {
+      String id,
+      String name,
+      String email,
+      String teamId,
+      List<TeamMembership> memberships,
+      LocalDate deactivatedOn) {
 
     static PersonResponse from(Person person) {
       return new PersonResponse(
@@ -36,7 +39,8 @@ final class StructureDtos {
           person.name(),
           person.email().orElse(null),
           person.currentTeamId().orElse(null),
-          person.memberships());
+          person.memberships(),
+          person.deactivatedOn().orElse(null));
     }
   }
 }

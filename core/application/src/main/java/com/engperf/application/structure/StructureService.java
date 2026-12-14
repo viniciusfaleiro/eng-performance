@@ -2,6 +2,7 @@ package com.engperf.application.structure;
 
 import com.engperf.application.port.inbound.StructureUseCase;
 import com.engperf.application.port.outbound.StructureRepositoryPort;
+import com.engperf.domain.common.ConflictException;
 import com.engperf.domain.structure.Person;
 import com.engperf.domain.structure.Team;
 import com.engperf.domain.structure.Vertical;
@@ -26,9 +27,12 @@ public final class StructureService implements StructureUseCase {
     List<Person> people = repository.findPeople();
     List<TreeNode> verticalNodes = new ArrayList<>();
     for (Vertical vertical : repository.findVerticals()) {
+      if (vertical.isArchived()) {
+        continue; // archived nodes leave navigation; their history stays reachable by period
+      }
       List<TreeNode> teamNodes = new ArrayList<>();
       for (Team team : teams) {
-        if (!team.verticalId().equals(vertical.id())) {
+        if (!team.verticalId().equals(vertical.id()) || team.isArchived()) {
           continue;
         }
         List<TreeNode> personNodes = new ArrayList<>();
@@ -75,9 +79,13 @@ public final class StructureService implements StructureUseCase {
 
   @Override
   public Team createTeam(String name, String verticalId, String managerId) {
-    repository
-        .findVertical(verticalId)
-        .orElseThrow(() -> new IllegalArgumentException("vertical not found: " + verticalId));
+    Vertical vertical =
+        repository
+            .findVertical(verticalId)
+            .orElseThrow(() -> new IllegalArgumentException("vertical not found: " + verticalId));
+    if (vertical.isArchived()) {
+      throw new ConflictException("vertical is archived: " + vertical.name());
+    }
     validateManager(managerId);
     return repository.saveTeam(new Team("t:" + Slug.of(name), name, verticalId, managerId, null));
   }
@@ -91,9 +99,7 @@ public final class StructureService implements StructureUseCase {
 
   @Override
   public Person createPerson(String name, String email, String teamId, LocalDate effectiveDate) {
-    repository
-        .findTeam(teamId)
-        .orElseThrow(() -> new IllegalArgumentException("team not found: " + teamId));
+    requireActiveTeam(teamId);
     return repository.savePerson(
         Person.create("p:" + Slug.of(name), name, email, teamId, effectiveDate));
   }
@@ -101,20 +107,34 @@ public final class StructureService implements StructureUseCase {
   @Override
   public Person movePerson(String personId, String teamId, LocalDate effectiveDate) {
     Person person = repository.findPerson(personId).orElseThrow(() -> notFound("person", personId));
-    repository
-        .findTeam(teamId)
-        .orElseThrow(() -> new IllegalArgumentException("team not found: " + teamId));
+    requireActiveTeam(teamId);
     return repository.savePerson(person.moveToTeam(teamId, effectiveDate));
+  }
+
+  private void requireActiveTeam(String teamId) {
+    Team team =
+        repository
+            .findTeam(teamId)
+            .orElseThrow(() -> new IllegalArgumentException("team not found: " + teamId));
+    if (team.isArchived()) {
+      throw new ConflictException("team is archived: " + team.name());
+    }
   }
 
   private void validateManager(String managerId) {
     if (managerId == null || managerId.isBlank()) {
       return;
     }
-    repository
-        .findPerson(managerId.strip())
-        .orElseThrow(
-            () -> new IllegalArgumentException("manager is not a registered person: " + managerId));
+    Person manager =
+        repository
+            .findPerson(managerId.strip())
+            .orElseThrow(
+                () ->
+                    new IllegalArgumentException(
+                        "manager is not a registered person: " + managerId));
+    if (!manager.isActive()) {
+      throw new ConflictException("manager is deactivated: " + manager.name());
+    }
   }
 
   private static NoSuchElementException notFound(String what, String id) {

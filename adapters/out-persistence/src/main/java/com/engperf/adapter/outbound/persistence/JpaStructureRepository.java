@@ -9,6 +9,7 @@ import com.engperf.domain.structure.TeamMembership;
 import com.engperf.domain.structure.Vertical;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,6 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @Transactional
 public class JpaStructureRepository implements StructureRepositoryPort {
+
+  // Ordem estável por nome: sem ela, a linha que acabou de ser alterada muda de lugar na árvore.
+  private static final Sort BY_NAME = Sort.by("name");
 
   private final VerticalJpaRepository verticals;
   private final TeamJpaRepository teams;
@@ -41,14 +45,16 @@ public class JpaStructureRepository implements StructureRepositoryPort {
 
   @Override
   public Vertical saveVertical(Vertical vertical) {
-    verticals.save(new VerticalEntity(vertical.id(), vertical.name(), vertical.managerId()));
+    verticals.save(
+        new VerticalEntity(
+            vertical.id(), vertical.name(), vertical.managerId(), vertical.archivedOn()));
     return vertical;
   }
 
   @Override
   @Transactional(readOnly = true)
   public List<Vertical> findVerticals() {
-    return verticals.findAll().stream().map(JpaStructureRepository::toVertical).toList();
+    return verticals.findAll(BY_NAME).stream().map(JpaStructureRepository::toVertical).toList();
   }
 
   @Override
@@ -70,14 +76,15 @@ public class JpaStructureRepository implements StructureRepositoryPort {
             team.name(),
             team.verticalId(),
             team.managerId(),
-            team.productionStageOverride()));
+            team.productionStageOverride(),
+            team.archivedOn()));
     return team;
   }
 
   @Override
   @Transactional(readOnly = true)
   public List<Team> findTeams() {
-    return teams.findAll().stream().map(JpaStructureRepository::toTeam).toList();
+    return teams.findAll(BY_NAME).stream().map(JpaStructureRepository::toTeam).toList();
   }
 
   @Override
@@ -98,7 +105,12 @@ public class JpaStructureRepository implements StructureRepositoryPort {
             .map(m -> new MembershipEmbeddable(m.teamId(), m.start(), m.end()))
             .toList();
     people.save(
-        new PersonEntity(person.id(), person.name(), person.email().orElse(null), memberships));
+        new PersonEntity(
+            person.id(),
+            person.name(),
+            person.email().orElse(null),
+            memberships,
+            person.deactivatedOn().orElse(null)));
     return person;
   }
 
@@ -172,7 +184,7 @@ public class JpaStructureRepository implements StructureRepositoryPort {
   }
 
   private static Vertical toVertical(VerticalEntity e) {
-    return new Vertical(e.getId(), e.getName(), e.getManagerId());
+    return new Vertical(e.getId(), e.getName(), e.getManagerId(), e.getArchivedOn());
   }
 
   private static Team toTeam(TeamEntity e) {
@@ -181,7 +193,8 @@ public class JpaStructureRepository implements StructureRepositoryPort {
         e.getName(),
         e.getVerticalId(),
         e.getManagerId(),
-        e.getProductionStageOverride());
+        e.getProductionStageOverride(),
+        e.getArchivedOn());
   }
 
   private static Person toPerson(PersonEntity e) {
@@ -189,7 +202,7 @@ public class JpaStructureRepository implements StructureRepositoryPort {
         e.getMemberships().stream()
             .map(m -> new TeamMembership(m.getTeamId(), m.getStartDate(), m.getEndDate()))
             .toList();
-    return new Person(e.getId(), e.getName(), e.getEmail(), memberships);
+    return new Person(e.getId(), e.getName(), e.getEmail(), memberships, e.getDeactivatedOn());
   }
 
   private static Repository toRepository(RepositoryEntity e) {

@@ -4,6 +4,7 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 
 /** JPA mapping for a team. */
 @Entity
@@ -24,10 +25,19 @@ public class TeamEntity {
   @Column(name = "production_stage_override")
   private String productionStageOverride;
 
+  @Column(name = "archived_on")
+  private LocalDate archivedOn;
+
   protected TeamEntity() {}
 
   public TeamEntity(
-      String id, String name, String verticalId, String managerId, String productionStageOverride) {
+      String id,
+      String name,
+      String verticalId,
+      String managerId,
+      String productionStageOverride,
+      LocalDate archivedOn) {
+    this.archivedOn = archivedOn;
     this.id = id;
     this.name = name;
     this.verticalId = verticalId;
@@ -49,6 +59,10 @@ public class TeamEntity {
 
   public String getManagerId() {
     return managerId;
+  }
+
+  public LocalDate getArchivedOn() {
+    return archivedOn;
   }
 
   public String getProductionStageOverride() {

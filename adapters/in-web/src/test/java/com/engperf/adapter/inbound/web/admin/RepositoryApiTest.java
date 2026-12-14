@@ -23,7 +23,9 @@ class RepositoryApiTest {
 
   @BeforeEach
   void setUp() {
-    mvc = MockMvcBuilders.standaloneSetup(new RepositoryController(repos)).build();
+    mvc =
+        MockMvcBuilders.standaloneSetup(new RepositoryController(repos, new RecordingAudit()))
+            .build();
   }
 
   @Test

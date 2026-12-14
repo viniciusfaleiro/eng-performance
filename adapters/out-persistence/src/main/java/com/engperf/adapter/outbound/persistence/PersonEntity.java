@@ -8,6 +8,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -27,10 +28,18 @@ public class PersonEntity {
   @CollectionTable(name = "team_membership", joinColumns = @JoinColumn(name = "person_id"))
   private List<MembershipEmbeddable> memberships = new ArrayList<>();
 
+  @Column(name = "deactivated_on")
+  private LocalDate deactivatedOn;
+
   protected PersonEntity() {}
 
   public PersonEntity(
-      String id, String name, String email, List<MembershipEmbeddable> memberships) {
+      String id,
+      String name,
+      String email,
+      List<MembershipEmbeddable> memberships,
+      LocalDate deactivatedOn) {
+    this.deactivatedOn = deactivatedOn;
     this.id = id;
     this.name = name;
     this.email = email;
@@ -43,6 +52,10 @@ public class PersonEntity {
 
   public String getName() {
     return name;
+  }
+
+  public LocalDate getDeactivatedOn() {
+    return deactivatedOn;
   }
 
   public String getEmail() {

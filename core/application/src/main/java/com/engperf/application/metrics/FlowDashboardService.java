@@ -50,7 +50,7 @@ public final class FlowDashboardService implements FlowDashboardUseCase {
 
     List<PhaseSlice> phases = phases(nodeId, period, workTypes, containers, nodeCards);
 
-    List<Child> children = children(nodeId);
+    List<Child> children = children(nodeId, period);
     List<ScatterPoint> scatter = new ArrayList<>();
     for (Child ch : children) {
       Map<String, MetricCard> childCards = cardsByKey(ch.id(), period, workTypes, containers);
@@ -134,13 +134,16 @@ public final class FlowDashboardService implements FlowDashboardUseCase {
     return c == null ? 0.0 : c.current().value();
   }
 
-  private List<Child> children(String nodeId) {
+  private List<Child> children(String nodeId, Period period) {
     if (nodeId == null || nodeId.equals("all")) {
-      return structure.findVerticals().stream().map(v -> new Child(v.id(), v.name())).toList();
+      return structure.findVerticals().stream()
+          .filter(v -> v.existedFrom(period.start()))
+          .map(v -> new Child(v.id(), v.name()))
+          .toList();
     }
     if (nodeId.startsWith("v:")) {
       return structure.findTeams().stream()
-          .filter(t -> t.verticalId().equals(nodeId))
+          .filter(t -> t.verticalId().equals(nodeId) && t.existedFrom(period.start()))
           .map(t -> new Child(t.id(), t.name()))
           .toList();
     }

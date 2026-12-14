@@ -92,7 +92,8 @@ class AdminAccountsApiTest {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     mvc =
         MockMvcBuilders.standaloneSetup(
-                new UserController(userService), new ConfigController(configService))
+                new UserController(userService, new RecordingAudit()),
+                new ConfigController(configService))
             .setControllerAdvice(new AdminExceptionHandler())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
             .build();
@@ -134,7 +135,7 @@ class AdminAccountsApiTest {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     "{\"name\":\"Ana\",\"email\":\"ana@x.com\","
-                        + "\"password\":\"pw12345678\",\"role\":\"admin\"}"))
+                        + "\"password\":\"pw12345678\",\"role\":\"manager\"}"))
         .andExpect(status().isCreated());
     String id = "u:ana-x-com";
     mvc.perform(
@@ -143,6 +144,30 @@ class AdminAccountsApiTest {
                 .content("{\"newPassword\":\"newpass99\"}"))
         .andExpect(status().isNoContent());
     mvc.perform(delete("/api/admin/users/" + id)).andExpect(status().isNoContent());
+  }
+
+  @Test
+  void anAdminCannotDeleteTheirOwnAccountOrTheLastAdministrator() throws Exception {
+    String body =
+        mvc.perform(
+                post("/api/admin/users")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"name\":\"Root\",\"email\":\"root@x.com\",\"password\":\"pw12345678\","
+                            + "\"role\":\"admin\"}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).get("id").asText();
+
+    // The only active administrator: nobody may delete or disable it.
+    mvc.perform(delete("/api/admin/users/" + id)).andExpect(status().isConflict());
+    mvc.perform(
+            put("/api/admin/users/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"disabled\"}"))
+        .andExpect(status().isConflict());
   }
 
   @Test
