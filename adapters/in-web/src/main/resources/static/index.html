@@ -111,7 +111,8 @@
 (function(){
   "use strict";
   const $=(id)=>document.getElementById(id);
-  const slug=(s)=>s.toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  // Igual ao Slug do backend: tira os acentos antes de trocar o resto por hífen ("Cartões" → "cartoes").
+  const slug=(s)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 
   /* ---------- Org ---------- */
   const ORG=[
@@ -153,11 +154,13 @@
     {repo:"legacy-batch",project:"Plataforma",team:null},
   ];
   const ALL_PEOPLE=[],ALL_TEAMS=[];
+  // A árvore e a estrutura usam o mesmo id que a API: montar o id a partir do nome diverge do servidor.
+  const pidOf=(t,i)=>(t.pids&&t.pids[i])||("p:"+slug(t.people[i]));
   function rebuildStructure(){
     Object.keys(NODES).forEach(k=>delete NODES[k]);
     ALL_PEOPLE.length=0;ALL_TEAMS.length=0;
     NODES["all"]={label:"Visão geral",level:"Organização",teamIds:[]};
-    ORG.forEach(v=>{const vid=v.id||("v:"+slug(v.name));const vt=[];v.teams.forEach(t=>{const tid="t:"+t.id;vt.push(tid);ALL_TEAMS.push(t.name);NODES[tid]={label:t.name,level:"Time",teamIds:[tid],vertical:v.name,people:t.people.map(p=>"p:"+slug(p))};t.people.forEach(p=>{ALL_PEOPLE.push(p);NODES["p:"+slug(p)]={label:p,level:"Pessoa",teamIds:[tid],vertical:v.name,team:t.name};});});NODES[vid]={label:v.name,level:"Vertical",teamIds:vt};NODES["all"].teamIds.push(...vt);});
+    ORG.forEach(v=>{const vid=v.id||("v:"+slug(v.name));const vt=[];v.teams.forEach(t=>{const tid="t:"+t.id;vt.push(tid);ALL_TEAMS.push(t.name);NODES[tid]={label:t.name,level:"Time",teamIds:[tid],vertical:v.name,people:t.people.map((p,i)=>pidOf(t,i))};t.people.forEach((p,i)=>{ALL_PEOPLE.push(p);NODES[pidOf(t,i)]={label:p,level:"Pessoa",teamIds:[tid],vertical:v.name,team:t.name};});});NODES[vid]={label:v.name,level:"Vertical",teamIds:vt};NODES["all"].teamIds.push(...vt);});
   }
   rebuildStructure();
 
@@ -306,7 +309,7 @@
         (v.children||[]).forEach(t=>{teamNameById[t.id]=t.label;TNAME2ID[t.label]=t.id;
           (t.children||[]).forEach(p=>{nameById[p.id]=p.label;NAME2ID[p.label]=p.id;});});});
       ORG.length=0;
-      (tree.children||[]).forEach(v=>ORG.push({name:v.label,id:v.id,teams:(v.children||[]).map(t=>({id:t.id.replace(/^t:/,""),name:t.label,people:(t.children||[]).map(p=>p.label)}))}));
+      (tree.children||[]).forEach(v=>ORG.push({name:v.label,id:v.id,teams:(v.children||[]).map(t=>({id:t.id.replace(/^t:/,""),name:t.label,people:(t.children||[]).map(p=>p.label),pids:(t.children||[]).map(p=>p.id)}))}));
       Object.keys(VERT_MANAGER).forEach(k=>delete VERT_MANAGER[k]);
       Object.keys(TEAM_MANAGER).forEach(k=>delete TEAM_MANAGER[k]);
       COMMITTERS.length=0;REPOS.length=0;USERS.length=0;
@@ -2350,9 +2353,9 @@
     const structure=state.mode==="structure";
     const add=(id,label,lvl,kids,open)=>'<button class="no'+(lvl>1?" n"+lvl:"")+((structure&&id===state.node)?" atual":"")+(open?" ab":"")+'" data-id="'+id+'" data-kids="'+(kids?"1":"0")+'"'+(kids?' aria-expanded="'+open+'"':'')+'>'+(kids?CHV:'')+'<span>'+escHtml(label)+'</span></button>';
     html+=add("all","Visão geral",1,false,false);
-    ORG.forEach(v=>{const vid="v:"+slug(v.name);const vo=state.expanded.has(vid);html+=add(vid,v.name,1,true,vo);if(!vo)return;
+    ORG.forEach(v=>{const vid=v.id||("v:"+slug(v.name));const vo=state.expanded.has(vid);html+=add(vid,v.name,1,true,vo);if(!vo)return;
       v.teams.forEach(t=>{const tid="t:"+t.id;const to=state.expanded.has(tid);html+=add(tid,t.name,2,true,to);if(!to)return;
-        t.people.forEach(pe=>{html+=add("p:"+slug(pe),pe,3,false,false);});});});
+        t.people.forEach((pe,i)=>{html+=add(pidOf(t,i),pe,3,false,false);});});});
     $("nav").innerHTML=html;
     $("nav").querySelectorAll(".no").forEach(btn=>btn.addEventListener("click",()=>{const id=btn.dataset.id;if(btn.dataset.kids==="1"){if(state.expanded.has(id))state.expanded.delete(id);else state.expanded.add(id);}if(NODES[id]){state.node=id;state.mode="structure";}closeNav();render();}));
   }
