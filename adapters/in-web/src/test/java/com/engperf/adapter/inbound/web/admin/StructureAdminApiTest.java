@@ -47,6 +47,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 class StructureAdminApiTest {
 
   private MockMvc mvc;
+  private final RecordingAudit audit = new RecordingAudit();
 
   private static final EventStorePort NO_EVENTS =
       new EventStorePort() {
@@ -121,8 +122,8 @@ class StructureAdminApiTest {
             .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     mvc =
         MockMvcBuilders.standaloneSetup(
-                new StructureController(structure),
-                new RepositoryController(repositories),
+                new StructureController(structure, audit),
+                new RepositoryController(repositories, audit),
                 new IdentityController(identities))
             .setControllerAdvice(new AdminExceptionHandler())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(mapper))
@@ -165,14 +166,22 @@ class StructureAdminApiTest {
   }
 
   @Test
-  void teamChangeMovesPerson() throws Exception {
+  void everyStructureChangeIsRecorded() throws Exception {
     mvc.perform(
-            post("/api/admin/people/p:ana-souza/team-change")
+            post("/api/admin/verticals")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"teamId\":\"t:antifraude\",\"effectiveDate\":\"2026-07-01\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.teamId").value("t:antifraude"))
-        .andExpect(jsonPath("$.memberships.length()").value(2));
+                .content("{\"name\":\"Growth\"}"))
+        .andExpect(status().isCreated());
+    mvc.perform(
+            put("/api/admin/teams/t:checkout/manager")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"managerId\":\"p:ana-souza\"}"))
+        .andExpect(status().isOk());
+
+    org.assertj.core.api.Assertions.assertThat(audit.actions())
+        .containsExactly("vertical.create", "team.manager");
+    org.assertj.core.api.Assertions.assertThat(audit.recent().get(1).detail())
+        .isEqualTo("sem gestor → Ana Souza");
   }
 
   @Test

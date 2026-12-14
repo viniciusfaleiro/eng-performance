@@ -101,7 +101,7 @@ class UserAccountServiceTest {
         service.create(
             "Ana", "ana@x.com", "pw12345678", Role.CONTRIBUTOR, AccountStatus.ACTIVE, null);
     UserAccount updated =
-        service.update(a.id(), "Ana S.", Role.MANAGER, AccountStatus.DISABLED, "p:ana");
+        service.update("u:root", a.id(), "Ana S.", Role.MANAGER, AccountStatus.DISABLED, "p:ana");
     assertThat(updated.role()).isEqualTo(Role.MANAGER);
     assertThat(updated.status()).isEqualTo(AccountStatus.DISABLED);
 
@@ -111,8 +111,57 @@ class UserAccountServiceTest {
         .extracting(UserAccount::passwordHash)
         .isEqualTo("h:newpass99");
 
-    service.delete(a.id());
+    service.delete("u:root", a.id());
     assertThat(repo.findAll()).isEmpty();
+  }
+
+  @Test
+  void anAdminCannotDeleteOrDemoteTheirOwnAccount() {
+    UserAccount me = admin("Me", "me@x.com");
+    admin("Other", "other@x.com");
+
+    assertThatExceptionOfType(ConflictException.class)
+        .isThrownBy(() -> service.delete(me.id(), me.id()));
+    assertThatExceptionOfType(ConflictException.class)
+        .isThrownBy(
+            () -> service.update(me.id(), me.id(), null, Role.EXEC, AccountStatus.ACTIVE, null));
+    assertThatExceptionOfType(ConflictException.class)
+        .isThrownBy(
+            () -> service.update(me.id(), me.id(), null, Role.ADMIN, AccountStatus.DISABLED, null));
+    // Editing anything else on the own account is still fine.
+    assertThat(service.update(me.id(), me.id(), "Me Too", null, null, null).name())
+        .isEqualTo("Me Too");
+  }
+
+  @Test
+  void theLastActiveAdministratorCannotBeRemovedOrDisabled() {
+    UserAccount only = admin("Only", "only@x.com");
+    UserAccount disabledAdmin =
+        service.create("Old", "old@x.com", "pw12345678", Role.ADMIN, AccountStatus.DISABLED, null);
+
+    assertThatExceptionOfType(ConflictException.class)
+        .isThrownBy(() -> service.delete("u:someone", only.id()));
+    assertThatExceptionOfType(ConflictException.class)
+        .isThrownBy(
+            () ->
+                service.update(
+                    "u:someone", only.id(), null, Role.ADMIN, AccountStatus.DISABLED, null));
+    // A disabled admin is not what keeps the configuration reachable: it can go.
+    service.delete("u:someone", disabledAdmin.id());
+
+    UserAccount second = admin("Second", "second@x.com");
+    service.delete(second.id(), only.id());
+    assertThat(repo.findAll()).extracting(UserAccount::id).containsExactly(second.id());
+  }
+
+  @Test
+  void deletingAnUnknownAccountIsNotFound() {
+    assertThatExceptionOfType(java.util.NoSuchElementException.class)
+        .isThrownBy(() -> service.delete("u:root", "u:nobody"));
+  }
+
+  private UserAccount admin(String name, String email) {
+    return service.create(name, email, "pw12345678", Role.ADMIN, AccountStatus.ACTIVE, null);
   }
 
   private static final class FakeRepo implements UserAccountRepositoryPort {

@@ -84,7 +84,8 @@ class AuthApiTest {
     mvc =
         MockMvcBuilders.standaloneSetup(
                 new AuthController(authService, authz, new NoOpPasswordReset()),
-                new StructureController(structureService))
+                new StructureController(
+                    structureService, new com.engperf.adapter.inbound.web.admin.RecordingAudit()))
             .setControllerAdvice(new AuthWebExceptionHandler(), new AdminExceptionHandler())
             .addFilter(new AuthTokenFilter(tokens, authz), "/api/*")
             .build();

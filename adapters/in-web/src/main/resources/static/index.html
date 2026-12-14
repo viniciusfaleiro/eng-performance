@@ -3,6 +3,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/report.css">
+<link rel="stylesheet" href="css/admin.css">
 <script>try{var t=localStorage.getItem("ep_theme");document.documentElement.dataset.theme=(t==="light"||t==="dark")?t:"dark";}catch(e){document.documentElement.dataset.theme="dark";}</script>
 </head><body>
 
@@ -107,6 +108,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/report.js"></script>
+<script src="js/admin.js"></script>
 <script>
 (function(){
   "use strict";
@@ -162,6 +164,7 @@
   rebuildStructure();
 
   /* ---------- API wiring (S1: structure/admin) ---------- */
+  let ARCHIVED_TEAMS=[],INACTIVE_PEOPLE=[];
   let NAME2ID={},VNAME2ID={},TNAME2ID={},ADO_CFG={},AI_CFG={},IMP_CFG={},EMAIL_CFG={enabled:false,transport:"none",passwordSet:false};
   const ROLE_PT={admin:"Admin",exec:"Exec",manager:"Gestor",contributor:"Colaborador"};
   const STATUS_PT={active:"Ativo",invited:"Convidado",disabled:"Desativado"};
@@ -285,7 +288,7 @@
 
   const escHtml=(s)=>String(s).replace(/[&<>"]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]));
   const apiErr=(e)=>{const m=(e&&e.message)||String(e);
-    const pt=/email already registered/i.test(m)?"Email já cadastrado":/valid email required|email must contain/i.test(m)?"Email inválido":/password must not be blank/i.test(m)?"Senha obrigatória":/not found/i.test(m)?"Registro não encontrado":/manager is not a registered person/i.test(m)?"Gestor precisa ser uma pessoa cadastrada":/CONFIG_ENCRYPTION_KEY/i.test(m)?"Defina a variável de ambiente CONFIG_ENCRYPTION_KEY antes de salvar a senha do SMTP":/port must be between/i.test(m)?"Porta inválida (1–65535)":/fromAddress must contain/i.test(m)?"Remetente inválido":/failed to send email via SMTP/i.test(m)?"Falha ao enviar pelo SMTP configurado: "+m.replace(/^failed to send email via SMTP:\s*/i,""):m;
+    const pt=/email already registered/i.test(m)?"Email já cadastrado":/valid email required|email must contain/i.test(m)?"Email inválido":/password must not be blank/i.test(m)?"Senha obrigatória":/not found/i.test(m)?"Registro não encontrado":/last active administrator/i.test(m)?"Esta é a única conta de administrador ativa":/own administrator access/i.test(m)?"Você não pode remover o próprio acesso de administrador":/manager is deactivated/i.test(m)?"O gestor escolhido está desativado":/is archived/i.test(m)?"O time ou a vertical escolhida está arquivada":/manager is not a registered person/i.test(m)?"Gestor precisa ser uma pessoa cadastrada":/CONFIG_ENCRYPTION_KEY/i.test(m)?"Defina a variável de ambiente CONFIG_ENCRYPTION_KEY antes de salvar a senha do SMTP":/port must be between/i.test(m)?"Porta inválida (1–65535)":/fromAddress must contain/i.test(m)?"Remetente inválido":/failed to send email via SMTP/i.test(m)?"Falha ao enviar pelo SMTP configurado: "+m.replace(/^failed to send email via SMTP:\s*/i,""):m;
     toast("Erro: "+pt);};
   const today=()=>new Date().toISOString().slice(0,10);
   async function loadFromApi(){
@@ -322,6 +325,12 @@
         // Merge the full people list so name resolution and the dropdown options cover everyone.
         peopleFull=people||[];
         peopleFull.forEach(p=>{nameById[p.id]=p.name;NAME2ID[p.name]=p.id;});
+        // A árvore só traz times ativos; um repositório pode continuar num time arquivado.
+        teams.forEach(t=>{if(!teamNameById[t.id]){teamNameById[t.id]=t.name;if(!TNAME2ID[t.name])TNAME2ID[t.name]=t.id;}});
+        ARCHIVED_TEAMS=teams.filter(t=>t.archivedOn).map(t=>t.name);
+        INACTIVE_PEOPLE=peopleFull.filter(p=>p.deactivatedOn).map(p=>p.name);
+        adminInit();
+        window.EPAdmin.setData({verticals:verts,teams:teams,people:peopleFull,users:accts,repos:repos,identities:coms,me:CURRENT_USER});
         verts.forEach(v=>{if(v.managerId)VERT_MANAGER[v.name]=nameById[v.managerId]||v.managerId;});
         teams.forEach(t=>{if(t.managerId)TEAM_MANAGER[t.id.replace(/^t:/,"")]=nameById[t.managerId]||t.managerId;});
         coms.forEach(c=>COMMITTERS.push({identity:c.identity,name:c.displayName||c.identity,person:c.personId?(nameById[c.personId]||c.personId):null,commits:c.commitCount||0}));
@@ -331,7 +340,8 @@
       }else if(state.mode==="admin"){state.mode="structure";}
       rebuildStructure();
       // Add team-less people (rebuildStructure only sees the tree) so dropdown options include them.
-      peopleFull.forEach(p=>{if(!ALL_PEOPLE.includes(p.name))ALL_PEOPLE.push(p.name);});
+      // Pessoa desativada não entra nas listas de seleção (continua resolvendo nome → id).
+      peopleFull.forEach(p=>{if(!p.deactivatedOn&&!ALL_PEOPLE.includes(p.name))ALL_PEOPLE.push(p.name);});
       if(!NODES[state.node])state.node="all";
     }catch(e){/* 401 is handled by onUnauthorized; other errors leave the current view intact */}
     render();
@@ -340,8 +350,6 @@
   const findTeamByName=(n)=>{for(const v of ORG)for(const t of v.teams)if(t.name===n)return t;return null;};
   const peopleOpts=(sel)=>ALL_PEOPLE.map(p=>'<option'+(p===sel?" selected":"")+'>'+p+'</option>').join("");
   const teamOpts=(sel)=>ALL_TEAMS.map(t=>'<option'+(t===sel?" selected":"")+'>'+t+'</option>').join("");
-  const roleBadge=(r)=>'<span class="badge role">'+r+'</span>';
-  const statusBadge=(s)=>'<span class="badge '+(s==="Ativo"?"on":s==="Convidado"?"inv":"off")+'">'+s+'</span>';
 
   /* ---------- Metrics ---------- */
   const DORA=[
@@ -682,7 +690,7 @@
     const icon='<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3H4l4.5 5L4 13h8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
     return '<span class="hmode"><button type="button" class="hmode-btn'+(t?' on':'')+'" data-hmode aria-pressed="'+t+'" title="'+(t?'Mostrar as horas por item':'Mostrar o total de horas no período')+'" aria-label="'+(t?'Mostrar as horas por item':'Mostrar o total de horas no período')+'">'+icon+'</button><small>'+(t?'total no período':'por item')+'</small></span>';
   }
-  const state={mode:"structure",view:"dashboard",dashTab:"fluxo",node:"all",freq:"Semanal",expanded:new Set(["v:pagamentos"]),trendMetric:"ct",trendAI:false,cmpScope:"times",adminTab:"users",indMetric:"tp",adoStatsNode:"all",workTypes:[],containers:"all",openDrawerKey:null,drawerNode:null,period:null,range:null,rolling:null};
+  const state={mode:"structure",view:"dashboard",dashTab:"fluxo",node:"all",freq:"Semanal",expanded:new Set(["v:pagamentos"]),trendMetric:"ct",trendAI:false,cmpScope:"times",adminTab:"structure",indMetric:"tp",adoStatsNode:"all",workTypes:[],containers:"all",openDrawerKey:null,drawerNode:null,period:null,range:null,rolling:null};
 
   /* ---------- Shared renderers ---------- */
   const f1=(v)=>(Math.round(v*10)/10).toLocaleString("pt-BR",{minimumFractionDigits:1,maximumFractionDigits:1});
@@ -1618,11 +1626,27 @@
     return h+'</section></div>';
   }
 
+  /* Estrutura, Pessoas, Usuários e Histórico são desenhados por js/admin.js (EPAdmin), que também
+     cuida dos diálogos de remoção; as outras abas continuam aqui. */
+  const ADMIN_TABS=[["structure","Estrutura"],["people","Pessoas"],["users","Usuários"],null,
+    ["identities","Identidades"],["repos","Repositórios"],["ado","Integração ADO"],null,
+    ["ia","Convenção de IA"],["impedimento","Impedimento"],["email","E-mail"],null,["history","Histórico"]];
+  const ADMIN_OWN={structure:1,people:1,users:1,history:1};
   function viewAdmin(){
-    const tabs=[["users","Usuários"],["structure","Estrutura"],["identities","Identidades"],["repos","Repositórios"],["ado","Integração ADO"],["ia","Convenção de IA"],["impedimento","Impedimento"],["email","E-mail"]];
-    let h='<div class="abas" role="tablist">'+tabs.map(t=>'<button class="aba'+(state.adminTab===t[0]?" on":"")+'" role="tab" data-atab="'+t[0]+'">'+t[1]+'</button>').join("")+'</div>';
-    const fn={users:adminUsers,structure:adminStructure,identities:adminIdentities,repos:adminRepos,ado:adminAdo,ia:adminIA,impedimento:adminImpediment,email:adminEmail}[state.adminTab]||adminUsers;
+    if(!ADMIN_TABS.some(t=>t&&t[0]===state.adminTab))state.adminTab="structure";
+    const h='<div class="abas" role="tablist" aria-label="Seções do Admin">'+ADMIN_TABS.map(t=>t?'<button class="aba'+(state.adminTab===t[0]?" on":"")+'" role="tab" aria-selected="'+(state.adminTab===t[0])+'" data-atab="'+t[0]+'">'+t[1]+'</button>':'<span class="sep" aria-hidden="true"></span>').join("")+'</div>';
+    if(ADMIN_OWN[state.adminTab])return h+'<div class="adm">'+window.EPAdmin.view(state.adminTab)+'</div>';
+    const fn={identities:adminIdentities,repos:adminRepos,ado:adminAdo,ia:adminIA,impedimento:adminImpediment,email:adminEmail}[state.adminTab];
     return h+fn();
+  }
+  let adminReady=false;
+  function adminInit(){
+    if(adminReady)return;adminReady=true;
+    const userIndex=(id)=>{const i=USERS.findIndex(u=>u.id===id);return i<0?null:i;};
+    window.EPAdmin.init({jget,jpost,jput,jdel,reload:loadFromApi,render,lastAccess,
+      verticalModal,teamModal,personModal,
+      userModal:(id)=>userModal(id?userIndex(id):null),
+      passwordModal:(id)=>{const i=userIndex(id);if(i!=null)passwordModal(i);}});
   }
   // Nulo aqui significa "nunca acessou" — é o caso que mais importa numa implantação, então a tela
   // diz isso em vez de mostrar um travessão que se confunde com dado faltando.
@@ -1642,32 +1666,12 @@
     return '<div class="acc"><span>'+txt+'</span><span class="mut sm">acesso à ferramenta, '+
       'não medida de trabalho</span></div>';
   }
-  function adminUsers(){
-    const rows=USERS.map((u,i)=>'<tr><td>'+u.name+'</td><td><span class="code">'+u.email+'</span></td><td>'+roleBadge(u.role)+'</td><td>'+statusBadge(u.status)+'</td><td>'+(u.person||'<span style="color:var(--muted)">—</span>')+'</td><td>'+lastAccess(u.lastLoginAt)+'</td><td style="white-space:nowrap"><button class="btn ghost sm" data-aact="edit-user" data-i="'+i+'">Editar</button> <button class="btn ghost sm" data-aact="reset-pass" data-i="'+i+'">Redefinir senha</button> <button class="btn ghost sm" data-aact="del-user" data-i="'+i+'">Remover</button></td></tr>').join("");
-    return '<div class="callout">Contas de login da plataforma (email · senha · perfil). O vínculo a uma <b>Pessoa</b> define o escopo/RBAC do que a conta enxerga.</div>'+
-      '<div class="admin-bar"><button class="btn" data-aact="add-user">+ Novo usuário</button></div>'+
-      '<div class="panel" style="padding:6px 12px;overflow-x:auto"><table class="tbl"><thead><tr><th>Nome</th><th>Email</th><th>Perfil</th><th>Status</th><th>Pessoa vinculada</th><th>Último acesso</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-  }
-  function adminStructure(){
-    let rows="";
-    ORG.forEach(v=>{
-      if(!v.teams.length){rows+='<tr><td><b>'+v.name+'</b></td><td><select class="admin-sel" data-aset="vert-mgr" data-v="'+v.name+'">'+peopleOpts(VERT_MANAGER[v.name])+'</select></td><td colspan="4" style="color:var(--muted)">Sem times — use “+ Time” para adicionar.</td></tr>';return;}
-      v.teams.forEach((t,i)=>{
-      rows+='<tr>'+
-        (i===0?'<td rowspan="'+v.teams.length+'" style="vertical-align:top"><b>'+v.name+'</b></td><td rowspan="'+v.teams.length+'" style="vertical-align:top"><select class="admin-sel" data-aset="vert-mgr" data-v="'+v.name+'">'+peopleOpts(VERT_MANAGER[v.name])+'</select></td>':'')+
-        '<td>'+t.name+'</td><td><select class="admin-sel" data-aset="team-mgr" data-t="'+t.id+'">'+peopleOpts(TEAM_MANAGER[t.id])+'</select></td><td>'+t.people.join(", ")+'</td>'+
-        '<td style="white-space:nowrap"><button class="btn ghost sm" data-aact="move-person" data-t="'+t.id+'">Mover pessoa</button></td></tr>';
-    });});
-    return '<div class="callout">Hierarquia fixa <b>Vertical → Time → Pessoa</b>. Defina o <b>gestor da vertical</b> e o <b>gestor do time</b> (habilita a visão de coaching). Mover uma pessoa preserva o histórico no time da época (<b>as-of-event</b>).</div>'+
-      '<div class="admin-bar"><button class="btn" data-aact="add-vertical">+ Vertical</button><button class="btn ghost" data-aact="add-team">+ Time</button><button class="btn ghost" data-aact="add-person">+ Pessoa</button></div>'+
-      '<div class="panel" style="padding:6px 12px;overflow-x:auto"><table class="tbl"><thead><tr><th>Vertical</th><th>Gestor da vertical</th><th>Time</th><th>Gestor do time</th><th>Pessoas</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
-  }
   function adminIdentities(){
     const total=COMMITTERS.reduce((a,c)=>a+c.commits,0);
     const mapped=COMMITTERS.filter(c=>c.person).reduce((a,c)=>a+c.commits,0);
     const pct=total?Math.round(mapped/total*100):0;
     const rows=COMMITTERS.map((c,i)=>{
-      const sel='<select class="admin-sel" data-aset="identity-person" data-i="'+i+'"><option'+(!c.person?" selected":"")+'>— não atribuído —</option>'+peopleOpts(c.person)+'</select>';
+      const sel='<select class="admin-sel" data-aset="identity-person" data-i="'+i+'"><option'+(!c.person?" selected":"")+'>— não atribuído —</option>'+(c.person&&INACTIVE_PEOPLE.includes(c.person)?'<option value="'+escHtml(c.person)+'" selected>'+escHtml(c.person)+' (desativada)</option>':'')+peopleOpts(c.person)+'</select>';
       const st=c.person?'<span class="badge on">Vinculado</span>':'<span class="badge unmapped">Não atribuído</span>';
       return '<tr><td><span class="code">'+c.identity+'</span></td><td>'+c.name+'</td><td style="font-family:var(--mono)">'+c.commits+'</td><td>'+sel+'</td><td>'+st+'</td></tr>';
     }).join("");
@@ -1679,7 +1683,7 @@
   }
   function adminRepos(){
     const rows=REPOS.map((r,i)=>{
-      const sel='<select class="admin-sel" data-aset="repo-team" data-i="'+i+'"><option'+(!r.team?" selected":"")+'>— sem time —</option>'+teamOpts(r.team)+'</select>';
+      const sel='<select class="admin-sel" data-aset="repo-team" data-i="'+i+'"><option'+(!r.team?" selected":"")+'>— sem time —</option>'+(r.team&&ARCHIVED_TEAMS.includes(r.team)&&!ALL_TEAMS.includes(r.team)?'<option value="'+escHtml(r.team)+'" selected>'+escHtml(r.team)+' (arquivado)</option>':'')+teamOpts(r.team)+'</select>';
       const st=r.team?'':' <span class="badge unmapped">Fora da DORA</span>';
       const stage=r.stage||'<span style="color:var(--muted)">—</span>';
       return '<tr><td><span class="code">'+r.repo+'</span></td><td>'+(r.org||'')+'</td><td>'+r.project+'</td><td>'+sel+st+'</td><td>'+stage+'</td><td><button class="btn ghost sm" data-aact="del-repo" data-i="'+i+'">Remover</button></td></tr>';
@@ -2042,9 +2046,11 @@
         .then(loadFromApi).then(()=>toast("Vertical criada")).catch(apiErr);
     });
   }
-  function teamModal(){
+  function teamModal(verticalId){
     const verts=ORG.map(v=>v.name);
-    const body='<div class="modal-grid">'+fInput("mt_name","Nome do time","")+fSelect("mt_vert","Vertical",verts,verts[0])+fSelect("mt_mgr","Gestor do time",["—"].concat(ALL_PEOPLE),"—",true)+'</div>';
+    if(!verts.length){toast("Crie uma vertical antes do time");return;}
+    const pre=(ORG.find(v=>v.id===verticalId)||{}).name||verts[0];
+    const body='<div class="modal-grid">'+fInput("mt_name","Nome do time","")+fSelect("mt_vert","Vertical",verts,pre)+fSelect("mt_mgr","Gestor do time",["—"].concat(ALL_PEOPLE),"—",true)+'</div>';
     openModal("Novo time",body,()=>{
       if(!mval("mt_name")){toast("Informe o nome");return false;}
       const mgr=$("mt_mgr").value==="—"?null:NAME2ID[$("mt_mgr").value];
@@ -2052,34 +2058,19 @@
         .then(loadFromApi).then(()=>toast("Time criado")).catch(apiErr);
     });
   }
-  function personModal(){
-    const body='<div class="modal-grid">'+fInput("mp_name","Nome","")+fSelect("mp_team","Time",ALL_TEAMS,ALL_TEAMS[0])+fInput("mp_date","Início do vínculo","","date",true)+'</div>';
+  function personModal(teamId){
+    if(!ALL_TEAMS.length){toast("Crie um time antes da pessoa");return;}
+    const pre=(teamId&&findTeamById(String(teamId).replace(/^t:/,""))||{}).name||ALL_TEAMS[0];
+    const body='<div class="modal-grid">'+fInput("mp_name","Nome","")+fSelect("mp_team","Time",ALL_TEAMS,pre)+fInput("mp_date","Início do vínculo","","date",true)+'</div>';
     openModal("Nova pessoa",body,()=>{
       if(!mval("mp_name")){toast("Informe o nome");return false;}
       jpost("/api/admin/people",{name:mval("mp_name"),teamId:TNAME2ID[$("mp_team").value],effectiveDate:mval("mp_date")||today()})
         .then(loadFromApi).then(()=>toast("Pessoa adicionada")).catch(apiErr);
     });
   }
-  function movePersonModal(teamId){
-    const team=findTeamById(teamId);if(!team||!team.people.length){toast("Time sem pessoas para mover");return;}
-    const body='<div class="modal-grid">'+fSelect("mm_person","Pessoa",team.people,team.people[0])+fSelect("mm_team","Novo time",ALL_TEAMS,ALL_TEAMS[0])+fInput("mm_date","Data efetiva","","date",true)+'</div><div class="modal-note">Os números de períodos anteriores permanecem no time atual (as-of-event).</div>';
-    openModal("Mover pessoa",body,()=>{
-      const p=$("mm_person").value,pid=NAME2ID[p],dest=$("mm_team").value;
-      jpost("/api/admin/people/"+encodeURIComponent(pid)+"/team-change",{teamId:TNAME2ID[dest],effectiveDate:mval("mm_date")||today()})
-        .then(loadFromApi).then(()=>toast(p+" movido para "+dest)).catch(apiErr);
-    });
-  }
   function adminAction(act,ds){
-    if(act==="add-user")userModal();
-    else if(act==="edit-user")userModal(+ds.i);
-    else if(act==="reset-pass")passwordModal(+ds.i);
-    else if(act==="del-user"){const n=USERS[+ds.i].name;jdel("/api/admin/users/"+encodeURIComponent(USERS[+ds.i].id)).then(loadFromApi).then(()=>toast(n+" removido")).catch(apiErr);}
-    else if(act==="add-vertical")verticalModal();
-    else if(act==="add-team")teamModal();
-    else if(act==="add-person")personModal();
-    else if(act==="move-person")movePersonModal(ds.t);
-    else if(act==="add-repo")repoModal();
-    else if(act==="del-repo"){const k=REPOS[+ds.i].repo;jdel("/api/admin/repositories/"+encodeURIComponent(k)).then(loadFromApi).then(()=>toast(k+" removido")).catch(apiErr);}
+    if(act==="add-repo")repoModal();
+    else if(act==="del-repo")window.EPAdmin.confirmRepo(REPOS[+ds.i].repo);
     else if(act==="reload-identities")jpost("/api/admin/ado/committers/reload",{}).then(r=>loadFromApi().then(()=>toast(r.discovered+" identidade(s) carregada(s) · "+r.linked+" associada(s)"))).catch(apiErr);
     else if(act==="ado-sync")startAdoSync(false);
     else if(act==="ado-backfill")startAdoSync(true);
@@ -2108,13 +2099,7 @@
     }
   }
   function adminSet(kind,ds,value){
-    if(kind==="vert-mgr"){
-      jput("/api/admin/verticals/"+encodeURIComponent(VNAME2ID[ds.v])+"/manager",{managerId:NAME2ID[value]||null})
-        .then(loadFromApi).then(()=>toast("Gestor da vertical atualizado")).catch(apiErr);
-    } else if(kind==="team-mgr"){
-      jput("/api/admin/teams/"+encodeURIComponent("t:"+ds.t)+"/manager",{managerId:NAME2ID[value]||null})
-        .then(loadFromApi).then(()=>toast("Gestor do time atualizado")).catch(apiErr);
-    } else if(kind==="identity-person"){
+    if(kind==="identity-person"){
       const personId=value.charAt(0)==="—"?null:(NAME2ID[value]||null);
       jpost("/api/admin/ado/committers",{identity:COMMITTERS[+ds.i].identity,personId})
         .then(loadFromApi).then(()=>toast("Identidade atualizada")).catch(apiErr);
@@ -2444,6 +2429,7 @@
     if(state.node.startsWith("p:")&&state.mode==="structure")state.view="dashboard";
     renderRail();renderNav();renderUser();updateTopbar();renderPeriod();
     let body="";
+    if(state.mode!=="admin"&&window.EPAdmin)window.EPAdmin.leave();
     if(state.mode==="admin")body=viewAdmin();
     else if(state.view==="tendencias")body=viewTendencias();
     else if(state.view==="comparativo")body=viewComparativo();

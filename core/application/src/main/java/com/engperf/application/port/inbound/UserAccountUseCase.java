@@ -18,9 +18,21 @@ public interface UserAccountUseCase {
       AccountStatus status,
       String personId);
 
-  UserAccount update(String id, String name, Role role, AccountStatus status, String personId);
+  /**
+   * Updates an account on behalf of {@code actingAccountId}. Refused when it would take the Admin
+   * profile or the active status away from the acting account itself or from the last active
+   * administrator — either would lock everyone out of the configuration.
+   */
+  UserAccount update(
+      String actingAccountId,
+      String id,
+      String name,
+      Role role,
+      AccountStatus status,
+      String personId);
 
-  void delete(String id);
+  /** Deletes an account; refused for the acting account and for the last active administrator. */
+  void delete(String actingAccountId, String id);
 
   void resetPassword(String id, String rawPassword);
 }

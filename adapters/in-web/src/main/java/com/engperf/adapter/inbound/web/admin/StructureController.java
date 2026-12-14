@@ -5,11 +5,12 @@ import com.engperf.adapter.inbound.web.admin.StructureDtos.CreateTeamRequest;
 import com.engperf.adapter.inbound.web.admin.StructureDtos.CreateVerticalRequest;
 import com.engperf.adapter.inbound.web.admin.StructureDtos.ManagerRequest;
 import com.engperf.adapter.inbound.web.admin.StructureDtos.PersonResponse;
-import com.engperf.adapter.inbound.web.admin.StructureDtos.TeamChangeRequest;
 import com.engperf.adapter.inbound.web.auth.AuthWeb;
 import com.engperf.adapter.inbound.web.auth.ForbiddenException;
 import com.engperf.adapter.inbound.web.auth.ScopeViews;
 import com.engperf.application.auth.AuthenticatedUser;
+import com.engperf.application.port.inbound.AdminAuditUseCase;
+import com.engperf.application.port.inbound.AdminAuditUseCase.Target;
 import com.engperf.application.port.inbound.StructureUseCase;
 import com.engperf.application.structure.TreeNode;
 import com.engperf.domain.structure.Team;
@@ -31,9 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class StructureController {
 
   private final StructureUseCase structure;
+  private final AdminAuditUseCase audit;
 
-  public StructureController(StructureUseCase structure) {
+  public StructureController(StructureUseCase structure, AdminAuditUseCase audit) {
     this.structure = structure;
+    this.audit = audit;
   }
 
   @GetMapping("/api/structure/tree")
@@ -76,13 +79,31 @@ public class StructureController {
 
   @PostMapping("/api/admin/verticals")
   @ResponseStatus(HttpStatus.CREATED)
-  public Vertical createVertical(@RequestBody CreateVerticalRequest request) {
-    return structure.createVertical(request.name(), request.managerId());
+  public Vertical createVertical(
+      @RequestBody CreateVerticalRequest request,
+      @RequestAttribute(name = AuthWeb.USER, required = false) AuthenticatedUser user) {
+    Vertical created = structure.createVertical(request.name(), request.managerId());
+    audit.record(
+        Actors.of(user),
+        "vertical.create",
+        new Target("vertical", created.id(), created.name()),
+        "");
+    return created;
   }
 
   @PutMapping("/api/admin/verticals/{id}/manager")
-  public Vertical setVerticalManager(@PathVariable String id, @RequestBody ManagerRequest request) {
-    return structure.setVerticalManager(id, request.managerId());
+  public Vertical setVerticalManager(
+      @PathVariable String id,
+      @RequestBody ManagerRequest request,
+      @RequestAttribute(name = AuthWeb.USER, required = false) AuthenticatedUser user) {
+    String before = managerOf(structure.verticals(), id);
+    Vertical saved = structure.setVerticalManager(id, request.managerId());
+    audit.record(
+        Actors.of(user),
+        "vertical.manager",
+        new Target("vertical", saved.id(), saved.name()),
+        personName(before) + " → " + personName(saved.managerId()));
+    return saved;
   }
 
   @GetMapping("/api/admin/teams")
@@ -92,13 +113,52 @@ public class StructureController {
 
   @PostMapping("/api/admin/teams")
   @ResponseStatus(HttpStatus.CREATED)
-  public Team createTeam(@RequestBody CreateTeamRequest request) {
-    return structure.createTeam(request.name(), request.verticalId(), request.managerId());
+  public Team createTeam(
+      @RequestBody CreateTeamRequest request,
+      @RequestAttribute(name = AuthWeb.USER, required = false) AuthenticatedUser user) {
+    Team created = structure.createTeam(request.name(), request.verticalId(), request.managerId());
+    audit.record(
+        Actors.of(user), "team.create", new Target("team", created.id(), created.name()), "");
+    return created;
   }
 
   @PutMapping("/api/admin/teams/{id}/manager")
-  public Team setTeamManager(@PathVariable String id, @RequestBody ManagerRequest request) {
-    return structure.setTeamManager(id, request.managerId());
+  public Team setTeamManager(
+      @PathVariable String id,
+      @RequestBody ManagerRequest request,
+      @RequestAttribute(name = AuthWeb.USER, required = false) AuthenticatedUser user) {
+    String before =
+        structure.teams().stream()
+            .filter(t -> t.id().equals(id))
+            .findFirst()
+            .map(Team::managerId)
+            .orElse(null);
+    Team saved = structure.setTeamManager(id, request.managerId());
+    audit.record(
+        Actors.of(user),
+        "team.manager",
+        new Target("team", saved.id(), saved.name()),
+        personName(before) + " → " + personName(saved.managerId()));
+    return saved;
+  }
+
+  private static String managerOf(List<Vertical> verticals, String id) {
+    return verticals.stream()
+        .filter(v -> v.id().equals(id))
+        .findFirst()
+        .map(Vertical::managerId)
+        .orElse(null);
+  }
+
+  private String personName(String personId) {
+    if (personId == null) {
+      return "sem gestor";
+    }
+    return structure.people().stream()
+        .filter(p -> p.id().equals(personId))
+        .map(com.engperf.domain.structure.Person::name)
+        .findFirst()
+        .orElse(personId);
   }
 
   @GetMapping("/api/admin/people")
@@ -108,16 +168,15 @@ public class StructureController {
 
   @PostMapping("/api/admin/people")
   @ResponseStatus(HttpStatus.CREATED)
-  public PersonResponse createPerson(@RequestBody CreatePersonRequest request) {
+  public PersonResponse createPerson(
+      @RequestBody CreatePersonRequest request,
+      @RequestAttribute(name = AuthWeb.USER, required = false) AuthenticatedUser user) {
     LocalDate effective =
         request.effectiveDate() == null ? LocalDate.now() : request.effectiveDate();
-    return PersonResponse.from(
-        structure.createPerson(request.name(), request.email(), request.teamId(), effective));
-  }
-
-  @PostMapping("/api/admin/people/{id}/team-change")
-  public PersonResponse teamChange(
-      @PathVariable String id, @RequestBody TeamChangeRequest request) {
-    return PersonResponse.from(structure.movePerson(id, request.teamId(), request.effectiveDate()));
+    com.engperf.domain.structure.Person created =
+        structure.createPerson(request.name(), request.email(), request.teamId(), effective);
+    audit.record(
+        Actors.of(user), "person.create", new Target("person", created.id(), created.name()), "");
+    return PersonResponse.from(created);
   }
 }

@@ -131,4 +131,22 @@ class AccessPolicyTest {
     assertThat(s.canViewIndividual("p:julia")).isTrue(); // coaching of the team it manages
     assertThat(s.canViewIndividual("p:head")).isTrue(); // self
   }
+
+  @Test
+  void managingAnArchivedTeamOrVerticalOpensNothing() {
+    java.time.LocalDate day = java.time.LocalDate.of(2026, 6, 30);
+    List<Vertical> verticals = VERTICALS.stream().map(v -> v.archive(day)).toList();
+    List<Team> teams = TEAMS.stream().map(t -> t.archive(day)).toList();
+    UserAccount ana =
+        new UserAccount(
+            "u:ana", "Ana", "ana@x.com", Role.MANAGER, AccountStatus.ACTIVE, "p:ana", "h");
+
+    AccessScope scope = AccessPolicy.scopeOf(ana, verticals, teams, PEOPLE);
+
+    // Ana still reads her own team (she is a member) and its vertical, but not as a manager:
+    // no teammate's panel, no sibling team.
+    assertThat(scope.canViewIndividual("p:bruno")).isFalse();
+    assertThat(scope.canView("t:antifraude")).isFalse();
+    assertThat(scope.canView("t:checkout")).isTrue();
+  }
 }

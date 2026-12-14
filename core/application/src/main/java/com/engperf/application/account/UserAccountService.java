@@ -63,16 +63,49 @@ public final class UserAccountService implements UserAccountUseCase {
 
   @Override
   public UserAccount update(
-      String id, String name, Role role, AccountStatus status, String personId) {
+      String actingAccountId,
+      String id,
+      String name,
+      Role role,
+      AccountStatus status,
+      String personId) {
     UserAccount current = load(id);
-    UserAccount saved = repository.save(current.withProfile(name, role, status, personId));
+    UserAccount next = current.withProfile(name, role, status, personId);
+    if (isActiveAdmin(current) && !isActiveAdmin(next)) {
+      requireNotSelf(actingAccountId, id);
+      requireAnotherAdmin(id);
+    }
+    UserAccount saved = repository.save(next);
     identities.autoLink(); // a changed person link may now match a committer identity
     return saved;
   }
 
   @Override
-  public void delete(String id) {
+  public void delete(String actingAccountId, String id) {
+    UserAccount current = load(id);
+    requireNotSelf(actingAccountId, id);
+    if (isActiveAdmin(current)) {
+      requireAnotherAdmin(id);
+    }
     repository.deleteById(id);
+  }
+
+  private static boolean isActiveAdmin(UserAccount account) {
+    return account.role() == Role.ADMIN && account.status() == AccountStatus.ACTIVE;
+  }
+
+  private static void requireNotSelf(String actingAccountId, String id) {
+    if (id.equals(actingAccountId)) {
+      throw new ConflictException("you cannot remove your own administrator access");
+    }
+  }
+
+  private void requireAnotherAdmin(String id) {
+    boolean another =
+        repository.findAll().stream().anyMatch(a -> !a.id().equals(id) && isActiveAdmin(a));
+    if (!another) {
+      throw new ConflictException("this is the last active administrator");
+    }
   }
 
   @Override

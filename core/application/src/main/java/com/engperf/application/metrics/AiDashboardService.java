@@ -63,7 +63,7 @@ public final class AiDashboardService implements AiDashboardUseCase {
             impact.untypedExcluded()));
 
     List<AdoptionRank> adoption = new ArrayList<>();
-    for (Child ch : children(nodeId)) {
+    for (Child ch : children(nodeId, period)) {
       Map<String, MetricCard> childCards = cardsByKey(ch.id(), period, workTypes, containers);
       adoption.add(new AdoptionRank(ch.id(), ch.label(), value(childCards, "ai_adoption")));
     }
@@ -150,13 +150,16 @@ public final class AiDashboardService implements AiDashboardUseCase {
     return c == null ? 0.0 : c.current().value();
   }
 
-  private List<Child> children(String nodeId) {
+  private List<Child> children(String nodeId, Period period) {
     if (nodeId == null || nodeId.equals("all")) {
-      return structure.findVerticals().stream().map(v -> new Child(v.id(), v.name())).toList();
+      return structure.findVerticals().stream()
+          .filter(v -> v.existedFrom(period.start()))
+          .map(v -> new Child(v.id(), v.name()))
+          .toList();
     }
     if (nodeId.startsWith("v:")) {
       return structure.findTeams().stream()
-          .filter(t -> t.verticalId().equals(nodeId))
+          .filter(t -> t.verticalId().equals(nodeId) && t.existedFrom(period.start()))
           .map(t -> new Child(t.id(), t.name()))
           .toList();
     }

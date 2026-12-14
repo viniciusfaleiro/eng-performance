@@ -81,6 +81,34 @@ class JpaStructureRepositoryTest {
   }
 
   @Test
+  void deactivationAndArchiveDatesArePersistedAndClearedAgain() {
+    LocalDate day = LocalDate.of(2026, 6, 30);
+    repo.saveVertical(new Vertical("v:labs", "Labs", null).archive(day));
+    repo.saveTeam(new Team("t:pix", "Pix", "v:labs", null, null).archive(day));
+    repo.savePerson(
+        Person.create("p:rafa", "Rafa", null, "t:pix", LocalDate.of(2026, 1, 1)).deactivate(day));
+
+    assertThat(repo.findVertical("v:labs").orElseThrow().archivedOn()).isEqualTo(day);
+    assertThat(repo.findTeam("t:pix").orElseThrow().archivedOn()).isEqualTo(day);
+    Person off = repo.findPerson("p:rafa").orElseThrow();
+    assertThat(off.deactivatedOn()).contains(day);
+    assertThat(off.currentTeamId()).isEmpty();
+    assertThat(off.memberships()).singleElement().extracting(m -> m.end()).isEqualTo(day);
+
+    repo.saveTeam(repo.findTeam("t:pix").orElseThrow().restore());
+    repo.savePerson(off.reactivate());
+    assertThat(repo.findTeam("t:pix").orElseThrow().isArchived()).isFalse();
+    assertThat(repo.findPerson("p:rafa").orElseThrow().isActive()).isTrue();
+  }
+
+  @Test
+  void deletingAPersonRemovesTheirMemberships() {
+    repo.savePerson(Person.create("p:gone", "Gone", null, "t:a", LocalDate.of(2026, 1, 1)));
+    repo.deletePerson("p:gone");
+    assertThat(repo.findPerson("p:gone")).isEmpty();
+  }
+
+  @Test
   void unmappedRepositoryAndIdentityHaveNoOwner() {
     repo.saveRepository(new Repository("legacy", "org", "Plataforma", null, null));
     repo.saveIdentity(new CommitterIdentity("bot@ci", "bot", null, 10));

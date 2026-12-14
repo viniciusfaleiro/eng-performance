@@ -54,30 +54,47 @@ public final class AccessPolicy {
                     .ifPresent(t -> verticalIds.add(t.verticalId()));
               });
 
-      for (Team team : teams) {
-        if (personId.equals(team.managerId())) {
-          teamIds.add(team.id());
-          for (Person p : people) {
-            if (p.currentTeamId().filter(id -> id.equals(team.id())).isPresent()) {
-              personIds.add(p.id());
-            }
-          }
-        }
-      }
-      for (Vertical vertical : verticals) {
-        if (personId.equals(vertical.managerId())) {
-          verticalIds.add(vertical.id());
-          for (Team team : teams) {
-            if (team.verticalId().equals(vertical.id())) {
-              teamIds.add(team.id());
-            }
-          }
-        }
-      }
+      addManaged(personId, verticals, teams, people, new Granted(verticalIds, teamIds, personIds));
     }
     // O agregado da organização é régua, não vizinho: quem tem posição na estrutura pode lê-lo, e
     // isso não abre nó nomeado nenhum.
     boolean orgAggregate = personId != null;
     return new AccessScope(admin, orgWide, orgAggregate, verticalIds, teamIds, personIds);
+  }
+
+  /** The three id sets a scope is made of, filled in while the grants are worked out. */
+  private record Granted(Set<String> verticalIds, Set<String> teamIds, Set<String> personIds) {}
+
+  /** What managing a team or a vertical opens — nothing, once that node is archived. */
+  private static void addManaged(
+      String personId,
+      List<Vertical> verticals,
+      List<Team> teams,
+      List<Person> people,
+      Granted granted) {
+    Set<String> verticalIds = granted.verticalIds();
+    Set<String> teamIds = granted.teamIds();
+    Set<String> personIds = granted.personIds();
+    for (Team team : teams) {
+      // Um time arquivado não tem mais liderados: a gestão dele não abre nada daqui para frente.
+      if (!team.isArchived() && personId.equals(team.managerId())) {
+        teamIds.add(team.id());
+        for (Person p : people) {
+          if (p.currentTeamId().filter(id -> id.equals(team.id())).isPresent()) {
+            personIds.add(p.id());
+          }
+        }
+      }
+    }
+    for (Vertical vertical : verticals) {
+      if (!vertical.isArchived() && personId.equals(vertical.managerId())) {
+        verticalIds.add(vertical.id());
+        for (Team team : teams) {
+          if (team.verticalId().equals(vertical.id())) {
+            teamIds.add(team.id());
+          }
+        }
+      }
+    }
   }
 }
