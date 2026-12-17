@@ -16,6 +16,16 @@ final class Validation {
     return trimmed;
   }
 
+  /**
+   * Like {@link #optional}, and collapses every run of whitespace (line breaks and tabs included)
+   * into one space. For rules compared against names coming from Azure DevOps: "Deploy to \n PRD"
+   * pasted from a page must mean "Deploy to PRD", or the rule never matches.
+   */
+  static String singleSpaced(String value) {
+    String trimmed = optional(value);
+    return trimmed == null ? null : trimmed.replaceAll("\\s+", " ");
+  }
+
   static String optional(String value) {
     if (value == null) {
       return null;

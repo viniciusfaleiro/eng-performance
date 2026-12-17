@@ -22,7 +22,7 @@ public record Team(
     name = Validation.text(name, "team name");
     verticalId = Validation.text(verticalId, "vertical id");
     managerId = Validation.optional(managerId);
-    productionStageOverride = Validation.optional(productionStageOverride);
+    productionStageOverride = Validation.singleSpaced(productionStageOverride);
   }
 
   /** An active team. */
