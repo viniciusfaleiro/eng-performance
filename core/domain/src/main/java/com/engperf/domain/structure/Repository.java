@@ -16,7 +16,7 @@ public record Repository(
     organization = Validation.text(organization, "organization");
     project = Validation.text(project, "project");
     teamId = Validation.optional(teamId);
-    productionStage = Validation.optional(productionStage);
+    productionStage = Validation.singleSpaced(productionStage);
   }
 
   public boolean isMapped() {

@@ -39,7 +39,7 @@ import org.springframework.stereotype.Component;
 public final class AdoEventSource implements AdoEventSourcePort {
 
   private static final Logger LOG = LoggerFactory.getLogger(AdoEventSource.class);
-  private static final String API = "api-version=7.1";
+  static final String API = "api-version=7.1";
   // ADO's workitems batch GET accepts at most 200 ids per request.
   static final int WORKITEM_ID_BATCH = 200;
 
@@ -99,6 +99,7 @@ public final class AdoEventSource implements AdoEventSourcePort {
     PullRequestFiles prFiles = new PullRequestFiles(client);
     int prs = 0;
     int commits = 0;
+    int testMerges = 0;
     for (Repository repo : repos) {
       String ctx = repo.organization() + "/" + repo.project() + "/" + repo.key();
       LOG.info("ADO sync: repositório {} — PRs + commits", ctx);
@@ -119,6 +120,13 @@ public final class AdoEventSource implements AdoEventSourcePort {
                         + "&$top=1000&"
                         + API,
                     token))) {
+          // Descartado antes de tudo — inclusive antes de recarregar a mensagem truncada: o
+          // merge de teste do PR não é trabalho de ninguém e não pode virar commit, volume da
+          // pessoa, denominador da IA nem identidade descoberta.
+          if (PullRequestTestMerge.is(c.path("comment").asText(""))) {
+            testMerges++;
+            continue;
+          }
           events.add(
               AdoMapper.commit(
                   comments.full(base, c, token),
@@ -133,10 +141,11 @@ public final class AdoEventSource implements AdoEventSourcePort {
       }
     }
     LOG.info(
-        "ADO sync: {} PR(s) e {} commit(s) coletados ({} comentário(s) recarregado(s) por"
-            + " truncamento, {} requisição(ões) de diff de PR)",
+        "ADO sync: {} PR(s) e {} commit(s) coletados, {} merge(s) de teste de PR descartado(s)"
+            + " ({} comentário(s) recarregado(s) por truncamento, {} requisição(ões) de diff de PR)",
         prs,
         commits,
+        testMerges,
         comments.reloaded(),
         prFiles.requests());
   }
@@ -185,11 +194,7 @@ public final class AdoEventSource implements AdoEventSourcePort {
       String token,
       List<RawEvent> events) {
     int deploys = 0;
-    for (JsonNode run :
-        arr(
-            client.get(
-                org + "/" + proj + "/_apis/build/builds?minTime=" + enc(sinceIso) + "&" + API,
-                token))) {
+    for (JsonNode run : BuildPages.read(client, org, proj, sinceIso, token)) {
       String sourceRepo = run.path("repository").path("name").asText("");
       // ADO returns the repo name lower-cased; registered keys keep their case — match
       // case-insensitively, else a real production build is silently dropped as "unregistered".
@@ -221,7 +226,6 @@ public final class AdoEventSource implements AdoEventSourcePort {
     return deploys;
   }
 
-  /** Prefix an error with the repo/project being processed so the failure is self-locating. */
   /**
    * The production-stage rule for each registered repo in the same (org, project) as {@code any}.
    */

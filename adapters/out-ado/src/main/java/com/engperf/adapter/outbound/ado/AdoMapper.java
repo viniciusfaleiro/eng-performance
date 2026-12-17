@@ -311,14 +311,20 @@ final class AdoMapper {
   // ---- helpers ----
 
   static boolean matchesProduction(String stage, String rule) {
-    if (rule == null || rule.isBlank()) {
+    String s = singleSpaced(stage).toLowerCase(Locale.ROOT);
+    String r = rule == null ? "" : singleSpaced(rule).toLowerCase(Locale.ROOT);
+    if (r.isEmpty()) {
       // No explicit rule: match the common production spellings. "prd" (without the "o") is a
       // frequent convention and is NOT a substring of "prod", so check for it explicitly.
-      String s = stage.toLowerCase(Locale.ROOT);
       return s.contains("prod") || s.contains("prd");
     }
-    return stage.equalsIgnoreCase(rule)
-        || stage.toLowerCase(Locale.ROOT).contains(rule.toLowerCase(Locale.ROOT));
+    // Both ends normalised the same way: a rule saved as "Deploy to   \n  PRD" (pasted with a line
+    // break) or a stage named with doubled spaces must still match "Deploy to PRD".
+    return s.equals(r) || s.contains(r);
+  }
+
+  private static String singleSpaced(String value) {
+    return value.strip().replaceAll("\\s+", " ");
   }
 
   /** Path-encodes one segment; a project name may carry spaces ("Core Cards"). */
